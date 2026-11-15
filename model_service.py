@@ -253,6 +253,7 @@ class BansosModelEngine:
         return {
             'status': 'LAYAK' if pred == 1 else 'TIDAK LAYAK',
             'status_code': pred,
+            'is_pns_blocked': is_asn,
             'confidence': round(pred_prob[1] if pred == 1 else pred_prob[0], 3),
             'prob_layak': round(pred_prob[1], 3),
             'prob_tidak_layak': round(pred_prob[0], 3),
