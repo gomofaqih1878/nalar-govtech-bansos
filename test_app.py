@@ -9,6 +9,35 @@ class FlaskAppTestCase(unittest.TestCase):
         self.app = app.test_client()
         self.app.testing = True
 
+    def login_officer(self, role='verifikator'):
+        return self.app.get(f'/quick-login-demo?role={role}', follow_redirects=True)
+
+    def test_predict_and_pdf_unauthorized_blocked(self):
+        """Test strict access restriction: non-logged in users CANNOT check eligibility or download official documents."""
+        payload = {'pekerjaan': 'Buruh Harian', 'pendapatan': 1200000}
+        
+        # 1. Prediction API returns 403 Forbidden
+        res_predict = self.app.post('/api/predict', json=payload)
+        self.assertEqual(res_predict.status_code, 403)
+        self.assertIn(b'Akses ditolak', res_predict.data)
+
+        # 2. PDF Download returns 302 redirect to login
+        res_pdf = self.app.post('/api/download-pdf', data=payload)
+        self.assertEqual(res_pdf.status_code, 302)
+
+        # 3. Homepage shows locked gate when unauthenticated
+        res_home = self.app.get('/')
+        self.assertIn(b'Khusus Aparatur', res_home.data)
+        self.assertIn(b'Pemeriksaan Kelayakan Hanya Dapat Dilaksanakan oleh Petugas Dinas Sosial', res_home.data)
+        self.assertNotIn(b'id="formVerifikasi"', res_home.data)
+
+        # 4. Once logged in as officer, form is fully unlocked
+        self.login_officer('verifikator')
+        res_home_auth = self.app.get('/')
+        self.assertIn(b'Mode Petugas Dinas Sosial Aktif', res_home_auth.data)
+        self.assertIn(b'id="formVerifikasi"', res_home_auth.data)
+        print(" [PASS] Strict RBAC: Unauthenticated public self-service check is completely blocked.")
+
     def test_homepage(self):
         response = self.app.get('/')
         self.assertEqual(response.status_code, 200)
@@ -24,6 +53,7 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Verifikasi page loaded.")
 
     def test_predict_api_layak(self):
+        self.login_officer('verifikator')
         payload = {
             'pekerjaan': 'Buruh Harian',
             'pendapatan': 1200000,
@@ -41,6 +71,7 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Predict API (Layak + LIME explanation) works as expected.")
 
     def test_predict_api_pns(self):
+        self.login_officer('verifikator')
         # Scenario 1: PNS with low income (Rp 1.000.000) - MUST still be strictly TIDAK LAYAK
         payload_low_income = {
             'pekerjaan': 'PNS/TNI/POLRI',
@@ -77,6 +108,7 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Predict API (PNS automatic policy check with low income Rp 1.000.000) strictly enforces TIDAK LAYAK.")
 
     def test_pdf_generation(self):
+        self.login_officer('verifikator')
         payload = {
             'nik': '3673123456789012',
             'nama': 'Budi Santoso',
@@ -124,6 +156,7 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Batch CSV processing works seamlessly.")
 
     def test_predict_api_dtsen_anomaly(self):
+        self.login_officer('verifikator')
         payload = {
             'nik': '3673091100230004',
             'nama': 'Siti Rohayah',
@@ -170,6 +203,7 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Batch DTSEN Anomaly & Sanggahan detection works.")
 
     def test_pdf_with_dtsen_sanggahan(self):
+        self.login_officer('verifikator')
         payload = {
             'nik': '3673091100230004',
             'nama': 'Siti Rohayah',
@@ -233,6 +267,7 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Custom Batch to Simulasi seamless integration verified.")
 
     def test_humanized_narrative_no_jargon(self):
+        self.login_officer('verifikator')
         payload = {
             'nik': '3673091100230004',
             'nama': 'Siti Rohayah',
@@ -326,6 +361,7 @@ class FlaskAppTestCase(unittest.TestCase):
 
     def test_lime_factor_stability(self):
         """Test Point (3): LIME factor weights for small and large factors must be 100% stable/deterministic."""
+        self.login_officer('verifikator')
         payload = {
             'pekerjaan': 'Buruh Harian',
             'pendapatan': 1200000,

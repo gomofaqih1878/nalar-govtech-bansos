@@ -190,7 +190,7 @@ def login():
             )
 
             flash(f"Berhasil masuk sebagai {user['jabatan']} ({user['nama_lengkap']}).", 'success')
-            next_url = request.args.get('next') or url_for('verifikasi')
+            next_url = request.args.get('next') or url_for('index')
             return redirect(next_url)
         else:
             flash('Kredensial pegawai tidak valid. Silakan pilih akun jabatan resmi di bawah.', 'error')
@@ -223,7 +223,7 @@ def quick_login_demo():
     )
 
     flash(f"Sesi resmi {selected_role['jabatan']} aktif: {selected_role['nama_lengkap']}.", 'success')
-    next_url = request.args.get('next') or url_for('verifikasi')
+    next_url = request.args.get('next') or url_for('index')
     return redirect(next_url)
 
 @app.route('/logout')
@@ -246,6 +246,12 @@ def logout():
 
 @app.route('/api/predict', methods=['POST'])
 def api_predict():
+    if not is_logged_in():
+        return jsonify({
+            'status': 'error',
+            'message': 'Akses ditolak: Pengecekan kelayakan bantuan sosial hanya dapat dilaksanakan oleh aparatur/petugas dinas sosial yang telah masuk akun resmi.'
+        }), 403
+
     try:
         data = request.get_json() if request.is_json else request.form
         nik = data.get('nik', '3673000000000000')
@@ -267,10 +273,10 @@ def api_predict():
 
         # Audit Logging & Verification Archival
         db_engine.log_audit(
-            operator_username=session.get('username', 'warga_publik'),
-            operator_name=session.get('operator_name', 'Masyarakat Umum (Akses Publik)'),
-            operator_role=session.get('operator_role', 'publik'),
-            jabatan=session.get('operator_jabatan', 'Akses Publik / Verifikator'),
+            operator_username=session.get('username', 'petugas'),
+            operator_name=session.get('operator_name', 'Petugas Dinas Sosial'),
+            operator_role=session.get('operator_role', 'verifikator'),
+            jabatan=session.get('operator_jabatan', 'Petugas Verifikator Lapangan'),
             action_type='PREDIKSI_INDIVIDU',
             nik_target=nik,
             nama_target=nama,
@@ -300,7 +306,7 @@ def api_predict():
             'jalur_verifikasi': jalur_sanggahan,
             'catatan_sanggahan': sanggahan,
             'operator_nip': session.get('operator_nip', 'N/A'),
-            'operator_name': session.get('operator_name', 'Masyarakat Umum')
+            'operator_name': session.get('operator_name', 'Petugas Verifikator Lapangan')
         })
 
         return jsonify({'status': 'success', 'data': result})
@@ -309,6 +315,10 @@ def api_predict():
 
 @app.route('/api/download-pdf', methods=['GET', 'POST'])
 def api_download_pdf():
+    if not is_logged_in():
+        flash('Akses ditolak: Penerbitan dan pengunduhan Surat Keputusan (SK) resmi memerlukan otentikasi aparatur dinas sosial.', 'error')
+        return redirect(url_for('login'))
+
     try:
         data = request.form if request.method == 'POST' else request.args
         nik = data.get('nik') or '3673000000000000'
