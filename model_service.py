@@ -89,7 +89,10 @@ def ensure_dataset(force_regenerate=False):
             data.append([nik, pek, pend, tang, rumah, listrik, status])
             
         df = pd.DataFrame(data, columns=['NIK_Keluarga', 'Pekerjaan_Kepala_Keluarga', 'Pendapatan_Bln_Rp', 'Jml_Tanggungan', 'Kondisi_Rumah', 'Daya_Listrik_VA', 'Status_Layak_Bansos'])
-        df.to_csv(DATASET_PATH, index=False)
+        try:
+            df.to_csv(DATASET_PATH, index=False)
+        except Exception as e:
+            print(f"[ModelEngine] Note: Cannot write dataset to read-only filesystem ({e}), using in-memory.")
 
 ensure_dataset()
 

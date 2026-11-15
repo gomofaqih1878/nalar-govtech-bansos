@@ -1,6 +1,7 @@
 import os
 import json
 import sqlite3
+import tempfile
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 
@@ -8,9 +9,12 @@ from typing import Optional, Dict, Any, List
 SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip()
 SUPABASE_KEY = (os.environ.get('SUPABASE_KEY') or os.environ.get('SUPABASE_ANON_KEY') or os.environ.get('SUPABASE_SERVICE_ROLE_KEY') or '').strip()
 
-# Local SQLite fallback path
+# Local SQLite fallback path (Use temp directory on serverless / read-only filesystem such as Vercel)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SQLITE_DB_PATH = os.path.join(BASE_DIR, 'nalar_govtech.db')
+if os.environ.get('VERCEL') or not os.access(BASE_DIR, os.W_OK):
+    SQLITE_DB_PATH = os.path.join(tempfile.gettempdir(), 'nalar_govtech.db')
+else:
+    SQLITE_DB_PATH = os.path.join(BASE_DIR, 'nalar_govtech.db')
 
 # Official Pre-Configured Government Roles
 OFFICIAL_USERS_SEED = [
@@ -97,75 +101,83 @@ class DatabaseService:
             self.mode = "sqlite"
 
     def _get_sqlite_conn(self):
-        conn = sqlite3.connect(SQLITE_DB_PATH)
-        conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            conn = sqlite3.connect(SQLITE_DB_PATH)
+            conn.row_factory = sqlite3.Row
+            return conn
+        except Exception:
+            conn = sqlite3.connect(':memory:')
+            conn.row_factory = sqlite3.Row
+            return conn
 
     def _init_sqlite(self):
-        conn = self._get_sqlite_conn()
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                nama_lengkap TEXT NOT NULL,
-                nip TEXT NOT NULL,
-                jabatan TEXT NOT NULL,
-                role TEXT NOT NULL,
-                instansi TEXT NOT NULL,
-                avatar_color TEXT DEFAULT '#D97706',
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS audit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                operator_username TEXT NOT NULL,
-                operator_name TEXT NOT NULL,
-                operator_role TEXT NOT NULL,
-                jabatan TEXT NOT NULL,
-                action_type TEXT NOT NULL,
-                nik_target TEXT,
-                nama_target TEXT,
-                hasil_status TEXT,
-                detail_json TEXT,
-                ip_address TEXT
-            )
-        ''')
-
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS verification_records (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                nik TEXT NOT NULL,
-                nama TEXT NOT NULL,
-                pekerjaan TEXT NOT NULL,
-                pendapatan REAL NOT NULL,
-                tanggungan INTEGER NOT NULL,
-                kondisi_rumah TEXT NOT NULL,
-                daya_listrik INTEGER NOT NULL,
-                status_kelayakan TEXT NOT NULL,
-                skor_kemiskinan REAL NOT NULL,
-                jalur_verifikasi TEXT,
-                catatan_sanggahan TEXT,
-                operator_nip TEXT,
-                operator_name TEXT
-            )
-        ''')
-
-        # Seed official users if not present
-        for u in OFFICIAL_USERS_SEED:
+        try:
+            conn = self._get_sqlite_conn()
+            cursor = conn.cursor()
+            
             cursor.execute('''
-                INSERT OR IGNORE INTO users (username, password_hash, nama_lengkap, nip, jabatan, role, instansi, avatar_color)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ''', (u['username'], u['password_hash'], u['nama_lengkap'], u['nip'], u['jabatan'], u['role'], u['instansi'], u['avatar_color']))
-        
-        conn.commit()
-        conn.close()
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    nama_lengkap TEXT NOT NULL,
+                    nip TEXT NOT NULL,
+                    jabatan TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    instansi TEXT NOT NULL,
+                    avatar_color TEXT DEFAULT '#D97706',
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS audit_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    operator_username TEXT NOT NULL,
+                    operator_name TEXT NOT NULL,
+                    operator_role TEXT NOT NULL,
+                    jabatan TEXT NOT NULL,
+                    action_type TEXT NOT NULL,
+                    nik_target TEXT,
+                    nama_target TEXT,
+                    hasil_status TEXT,
+                    detail_json TEXT,
+                    ip_address TEXT
+                )
+            ''')
+
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS verification_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    nik TEXT NOT NULL,
+                    nama TEXT NOT NULL,
+                    pekerjaan TEXT NOT NULL,
+                    pendapatan REAL NOT NULL,
+                    tanggungan INTEGER NOT NULL,
+                    kondisi_rumah TEXT NOT NULL,
+                    daya_listrik INTEGER NOT NULL,
+                    status_kelayakan TEXT NOT NULL,
+                    skor_kemiskinan REAL NOT NULL,
+                    jalur_verifikasi TEXT,
+                    catatan_sanggahan TEXT,
+                    operator_nip TEXT,
+                    operator_name TEXT
+                )
+            ''')
+
+            # Seed official users if not present
+            for u in OFFICIAL_USERS_SEED:
+                cursor.execute('''
+                    INSERT OR IGNORE INTO users (username, password_hash, nama_lengkap, nip, jabatan, role, instansi, avatar_color)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ''', (u['username'], u['password_hash'], u['nama_lengkap'], u['nip'], u['jabatan'], u['role'], u['instansi'], u['avatar_color']))
+            
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"[DatabaseService] SQLite init warning: {e}")
 
     def get_status(self) -> Dict[str, Any]:
         return {
@@ -194,14 +206,22 @@ class DatabaseService:
                 print(f"[DatabaseService] Supabase auth error: {e}")
 
         # 2. Local fallback
-        conn = self._get_sqlite_conn()
-        cursor = conn.cursor()
-        cursor.execute('SELECT * FROM users WHERE LOWER(username) = ?', (username,))
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            conn = self._get_sqlite_conn()
+            cursor = conn.cursor()
+            cursor.execute('SELECT * FROM users WHERE LOWER(username) = ?', (username,))
+            row = cursor.fetchone()
+            conn.close()
 
-        if row and row['password_hash'] == password:
-            return dict(row)
+            if row and row['password_hash'] == password:
+                return dict(row)
+        except Exception as e:
+            print(f"[DatabaseService] SQLite auth error: {e}")
+
+        # 3. In-memory static fallback for official seed users
+        for u in OFFICIAL_USERS_SEED:
+            if u['username'].lower() == username and u['password_hash'] == password:
+                return u
 
         return None
 
@@ -261,41 +281,46 @@ class DatabaseService:
                 print(f"[DatabaseService] Supabase get audit logs error: {e}")
 
         # 2. Fallback to SQLite
-        conn = self._get_sqlite_conn()
-        cursor = conn.cursor()
-        
-        sql = "SELECT * FROM audit_logs"
-        params = []
-        conditions = []
+        try:
+            conn = self._get_sqlite_conn()
+            cursor = conn.cursor()
+            
+            sql = "SELECT * FROM audit_logs"
+            params = []
+            conditions = []
 
-        if action_type and action_type.strip() and action_type != 'SEMUA':
-            conditions.append("action_type = ?")
-            params.append(action_type.strip())
+            if action_type and action_type.strip() and action_type != 'SEMUA':
+                conditions.append("action_type = ?")
+                params.append(action_type.strip())
 
-        if search and search.strip():
-            s = f"%{search.strip()}%"
-            conditions.append("(nik_target LIKE ? OR nama_target LIKE ? OR operator_name LIKE ? OR hasil_status LIKE ?)")
-            params.extend([s, s, s, s])
+            if search and search.strip():
+                s = f"%{search.strip()}%"
+                conditions.append("(nik_target LIKE ? OR nama_target LIKE ? OR operator_name LIKE ? OR hasil_status LIKE ?)")
+                params.extend([s, s, s, s])
 
-        if conditions:
-            sql += " WHERE " + " AND ".join(conditions)
+            if conditions:
+                sql += " WHERE " + " AND ".join(conditions)
 
-        sql += " ORDER BY id DESC LIMIT ?"
-        params.append(limit)
+            sql += " ORDER BY id DESC LIMIT ?"
+            params.append(limit)
 
-        cursor.execute(sql, tuple(params))
-        rows = cursor.fetchall()
-        conn.close()
+            cursor.execute(sql, tuple(params))
+            rows = cursor.fetchall()
+            conn.close()
 
-        results = []
-        for r in rows:
-            d = dict(r)
-            if isinstance(d.get('detail_json'), str):
-                try:
-                    d['detail_parsed'] = json.loads(d['detail_json'])
-                except Exception:
-                    d['detail_parsed'] = {}
-            results.append(d)
+            results = []
+            for r in rows:
+                d = dict(r)
+                if isinstance(d.get('detail_json'), str):
+                    try:
+                        d['detail_parsed'] = json.loads(d['detail_json'])
+                    except Exception:
+                        d['detail_parsed'] = {}
+                results.append(d)
+            return results
+        except Exception as e:
+            print(f"[DatabaseService] Fallback get_audit_logs error: {e}")
+            return []
         return results
 
     def save_verification_record(self, record_data: Dict[str, Any]) -> bool:
