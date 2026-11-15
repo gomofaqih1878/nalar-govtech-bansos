@@ -13,7 +13,7 @@ class FlaskAppTestCase(unittest.TestCase):
         response = self.app.get('/')
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Keadilan', response.data)
-        self.assertIn(b'Program Kami', response.data)
+        self.assertIn(b'Cek Kelayakan', response.data)
         self.assertIn(b'NALAR', response.data)
         print(" [PASS] Homepage rendered with reference design typography.")
 
