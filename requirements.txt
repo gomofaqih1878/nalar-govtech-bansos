@@ -6,3 +6,4 @@ scikit-learn>=1.5,<2.0
 lime==0.2.0.1
 fpdf==1.7.2
 setuptools>=70.0
+supabase>=2.0.0,<3.0.0

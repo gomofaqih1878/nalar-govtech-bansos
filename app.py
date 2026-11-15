@@ -6,12 +6,14 @@ import uuid
 import zlib
 import base64
 import tempfile
+from datetime import datetime
 from flask import (
     Flask, render_template, request, jsonify, 
     send_file, session, redirect, url_for, flash
 )
 import pandas as pd
 from model_service import engine
+from db_service import db_engine
 
 app = Flask(
     __name__,
@@ -89,7 +91,12 @@ def inject_global_data():
         'is_logged_in': is_logged_in(),
         'operator_name': session.get('operator_name', 'Masyarakat Umum (Akses Publik)'),
         'operator_nip': session.get('operator_nip', 'N/A'),
-        'operator_role': session.get('operator_role', 'Publik'),
+        'operator_role': session.get('operator_role', 'publik'),
+        'operator_jabatan': session.get('operator_jabatan', 'Akses Publik / Warga'),
+        'operator_instansi': session.get('operator_instansi', 'Kementerian Sosial RI'),
+        'operator_avatar_color': session.get('operator_avatar_color', '#D97706'),
+        'db_status': db_engine.get_status(),
+        'official_roles': db_engine.get_official_roles(),
         'options': engine.get_dropdown_options()
     }
 
@@ -144,39 +151,95 @@ def reset_simulasi():
 @app.route('/audit')
 def audit():
     feature_importances = engine.get_feature_importances()
-    return render_template('audit.html', feature_importances=feature_importances)
+    benchmark = engine.get_model_benchmark()
+    recent_logs = db_engine.get_audit_logs(limit=50)
+    db_status = db_engine.get_status()
+    return render_template(
+        'audit.html',
+        feature_importances=feature_importances,
+        benchmark=benchmark,
+        recent_logs=recent_logs,
+        db_status=db_status
+    )
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '').strip()
-        if username == 'admin' and password == 'admin123':
+        user = db_engine.authenticate(username, password)
+        if user:
             session['logged_in'] = True
-            session['operator_name'] = 'Drs. Hendro Wibowo, M.Si'
-            session['operator_nip'] = '19850412 201001 1 003'
-            session['operator_role'] = 'Verifikator Utama Kemensos RI'
-            flash('Berhasil masuk. Sesi Pegawai Dinas Sosial terverifikasi.', 'success')
+            session['username'] = user['username']
+            session['operator_name'] = user['nama_lengkap']
+            session['operator_nip'] = user['nip']
+            session['operator_role'] = user['role']
+            session['operator_jabatan'] = user['jabatan']
+            session['operator_instansi'] = user['instansi']
+            session['operator_avatar_color'] = user.get('avatar_color', '#D97706')
+
+            db_engine.log_audit(
+                operator_username=user['username'],
+                operator_name=user['nama_lengkap'],
+                operator_role=user['role'],
+                jabatan=user['jabatan'],
+                action_type='LOGIN_BERHASIL',
+                hasil_status='SUKSES',
+                detail_json={'instansi': user['instansi']},
+                ip_address=request.remote_addr or '127.0.0.1'
+            )
+
+            flash(f"Berhasil masuk sebagai {user['jabatan']} ({user['nama_lengkap']}).", 'success')
             next_url = request.args.get('next') or url_for('verifikasi')
             return redirect(next_url)
         else:
-            flash('Kredensial pegawai tidak valid. Gunakan admin / admin123.', 'error')
-    return render_template('login.html')
+            flash('Kredensial pegawai tidak valid. Silakan pilih akun jabatan resmi di bawah.', 'error')
+    return render_template('login.html', official_roles=db_engine.get_official_roles(), db_status=db_engine.get_status())
 
 @app.route('/quick-login-demo')
 def quick_login_demo():
+    role_req = request.args.get('role', 'kadis').strip().lower()
+    roles = db_engine.get_official_roles()
+    selected_role = next((r for r in roles if r['role'] == role_req or r['username'] == role_req), roles[0])
+    
     session['logged_in'] = True
-    session['operator_name'] = 'Drs. Hendro Wibowo, M.Si'
-    session['operator_nip'] = '19850412 201001 1 003'
-    session['operator_role'] = 'Verifikator Utama Kemensos RI'
-    flash('Sesi Pegawai Dinas Sosial berhasil diaktifkan.', 'success')
+    session['username'] = selected_role['username']
+    session['operator_name'] = selected_role['nama_lengkap']
+    session['operator_nip'] = selected_role['nip']
+    session['operator_role'] = selected_role['role']
+    session['operator_jabatan'] = selected_role['jabatan']
+    session['operator_instansi'] = selected_role['instansi']
+    session['operator_avatar_color'] = selected_role.get('avatar_color', '#D97706')
+
+    db_engine.log_audit(
+        operator_username=selected_role['username'],
+        operator_name=selected_role['nama_lengkap'],
+        operator_role=selected_role['role'],
+        jabatan=selected_role['jabatan'],
+        action_type='LOGIN_BERHASIL',
+        hasil_status='SUKSES (DEMO 1-KLIK)',
+        detail_json={'instansi': selected_role['instansi'], 'mode': '1-Click Role Switcher'},
+        ip_address=request.remote_addr or '127.0.0.1'
+    )
+
+    flash(f"Sesi resmi {selected_role['jabatan']} aktif: {selected_role['nama_lengkap']}.", 'success')
     next_url = request.args.get('next') or url_for('verifikasi')
     return redirect(next_url)
 
 @app.route('/logout')
 def logout():
+    if session.get('logged_in'):
+        db_engine.log_audit(
+            operator_username=session.get('username', 'operator'),
+            operator_name=session.get('operator_name', 'Operator'),
+            operator_role=session.get('operator_role', 'publik'),
+            jabatan=session.get('operator_jabatan', 'Petugas'),
+            action_type='LOGOUT',
+            hasil_status='SUKSES',
+            ip_address=request.remote_addr or '127.0.0.1'
+        )
     session.clear()
-    flash('Anda telah keluar dari Sesi Pegawai Dinas Sosial.', 'info')
+    flash('Anda telah keluar dari Sesi Petugas Resmi.', 'info')
     return redirect(url_for('index'))
 
 # --- API ENDPOINTS ---
@@ -201,6 +264,45 @@ def api_predict():
             desil_dtsen=desil_dtsen, jalur_sanggahan=jalur_sanggahan,
             nama=nama, nik=nik
         )
+
+        # Audit Logging & Verification Archival
+        db_engine.log_audit(
+            operator_username=session.get('username', 'warga_publik'),
+            operator_name=session.get('operator_name', 'Masyarakat Umum (Akses Publik)'),
+            operator_role=session.get('operator_role', 'publik'),
+            jabatan=session.get('operator_jabatan', 'Akses Publik / Verifikator'),
+            action_type='PREDIKSI_INDIVIDU',
+            nik_target=nik,
+            nama_target=nama,
+            hasil_status=result['status'],
+            detail_json={
+                'pekerjaan': pekerjaan,
+                'pendapatan': pendapatan,
+                'tanggungan': tanggungan,
+                'rumah': rumah,
+                'listrik': listrik,
+                'prob_layak': result['prob_layak'],
+                'confidence': result['confidence']
+            },
+            ip_address=request.remote_addr or '127.0.0.1'
+        )
+
+        db_engine.save_verification_record({
+            'nik': nik,
+            'nama': nama,
+            'pekerjaan': pekerjaan,
+            'pendapatan': pendapatan,
+            'tanggungan': tanggungan,
+            'kondisi_rumah': rumah,
+            'daya_listrik': listrik,
+            'status_kelayakan': result['status'],
+            'skor_kemiskinan': result['prob_layak'],
+            'jalur_verifikasi': jalur_sanggahan,
+            'catatan_sanggahan': sanggahan,
+            'operator_nip': session.get('operator_nip', 'N/A'),
+            'operator_name': session.get('operator_name', 'Masyarakat Umum')
+        })
+
         return jsonify({'status': 'success', 'data': result})
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 400
@@ -274,6 +376,21 @@ def api_download_pdf():
             
         safe_nik = "".join(c for c in str(nik) if c.isalnum() or c in ('-', '_')) or '3673000000000000'
         prefix_doc = "SK_Resmi_Dinsos" if is_official else "Simulasi_Mandiri_Warga"
+
+        # Audit Log PDF Download
+        db_engine.log_audit(
+            operator_username=session.get('username', 'warga_publik'),
+            operator_name=session.get('operator_name', nama),
+            operator_role=session.get('operator_role', 'publik'),
+            jabatan=session.get('operator_jabatan', 'Pemohon / Verifikator Lapangan'),
+            action_type='UNDUH_SK_PDF',
+            nik_target=nik,
+            nama_target=nama,
+            hasil_status=hasil,
+            detail_json={'pekerjaan': pekerjaan, 'is_official': is_official, 'dokumen': f"{prefix_doc}_{safe_nik}.pdf"},
+            ip_address=request.remote_addr or '127.0.0.1'
+        )
+
         return send_file(
             pdf_bytes,
             as_attachment=True,
@@ -302,6 +419,24 @@ def api_batch_process():
         session['has_custom_batch'] = True
         session['custom_batch_name'] = getattr(file, 'filename', 'data_warga.csv')
         session['custom_batch_count'] = batch_res['total_rows']
+
+        # Audit Log Batch Processing
+        db_engine.log_audit(
+            operator_username=session.get('username', 'operator_batch'),
+            operator_name=session.get('operator_name', 'Operator Data Massal'),
+            operator_role=session.get('operator_role', 'supervisor'),
+            jabatan=session.get('operator_jabatan', 'Supervisor Validasi Bansos'),
+            action_type='UPLOAD_BATCH_CSV',
+            hasil_status=f"Berhasil: {batch_res['layak_count']} Layak / {batch_res['total_rows']} Total",
+            detail_json={
+                'filename': getattr(file, 'filename', 'data_warga.csv'),
+                'total_rows': batch_res['total_rows'],
+                'layak_count': batch_res['layak_count'],
+                'tidak_layak_count': batch_res['tidak_layak_count'],
+                'layak_percentage': batch_res['layak_percentage']
+            },
+            ip_address=request.remote_addr or '127.0.0.1'
+        )
         
         return jsonify({
             'status': 'success',
@@ -373,10 +508,84 @@ def api_simulasi():
                 _clear_session_batch()
             result = engine.simulate_budget(quota)
             result['is_custom'] = False
+
+        # Audit Log Simulation
+        db_engine.log_audit(
+            operator_username=session.get('username', 'perencana_anggaran'),
+            operator_name=session.get('operator_name', 'Perencana Anggaran Dinsos'),
+            operator_role=session.get('operator_role', 'kadis'),
+            jabatan=session.get('operator_jabatan', 'Kepala Dinas Sosial / Perencana'),
+            action_type='SIMULASI_APBN',
+            hasil_status=f"Kuota: {quota} KK | Pagu: {result.get('total_monthly_budget', '-')}/bln",
+            detail_json={
+                'quota': quota,
+                'total_monthly_budget': result.get('total_monthly_budget', ''),
+                'total_annual_budget': result.get('total_annual_budget', ''),
+                'cutoff_score': result.get('cutoff_score', 0.0)
+            },
+            ip_address=request.remote_addr or '127.0.0.1'
+        )
             
         return jsonify({'status': 'success', 'data': result})
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 400
+
+@app.route('/api/benchmark', methods=['GET'])
+def api_benchmark():
+    try:
+        bm = engine.get_model_benchmark()
+        return jsonify({'status': 'success', 'data': bm})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/audit-logs', methods=['GET'])
+def api_audit_logs():
+    try:
+        limit = int(request.args.get('limit', 50))
+        action_type = request.args.get('action_type', '')
+        search = request.args.get('search', '')
+        logs = db_engine.get_audit_logs(limit=limit, action_type=action_type, search=search)
+        return jsonify({
+            'status': 'success',
+            'data': logs,
+            'db_status': db_engine.get_status()
+        })
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/export-audit-logs', methods=['GET'])
+def api_export_audit_logs():
+    try:
+        logs = db_engine.get_audit_logs(limit=500)
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(['ID', 'Waktu', 'Operator_Username', 'Nama_Operator', 'Jabatan', 'Role', 'Aksi', 'NIK_Target', 'Nama_Target', 'Hasil_Status', 'IP_Address'])
+        for item in logs:
+            writer.writerow([
+                item.get('id', ''),
+                item.get('created_at', ''),
+                item.get('operator_username', ''),
+                item.get('operator_name', ''),
+                item.get('jabatan', ''),
+                item.get('operator_role', ''),
+                item.get('action_type', ''),
+                item.get('nik_target', ''),
+                item.get('nama_target', ''),
+                item.get('hasil_status', ''),
+                item.get('ip_address', '')
+            ])
+        output.seek(0)
+        mem = io.BytesIO()
+        mem.write(output.getvalue().encode('utf-8'))
+        mem.seek(0)
+        return send_file(
+            mem,
+            mimetype="text/csv",
+            as_attachment=True,
+            download_name=f"audit_trail_nalar_{datetime.now().strftime('%Y%m%d_%H%M')}.csv"
+        )
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
 
 @app.route('/api/quick-search-nik', methods=['GET'])
 def api_quick_search_nik():

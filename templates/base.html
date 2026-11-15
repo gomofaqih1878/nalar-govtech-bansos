@@ -96,25 +96,35 @@
                 <a href="{{ url_for('audit') }}" 
                    class="px-4 py-2 rounded-lg transition-colors {{ 'bg-stone-900 text-white font-semibold' if request.path == '/audit' else 'text-stone-600 hover:text-stone-900 hover:bg-stone-100' }}">
                     <i data-lucide="shield-check" class="w-4 h-4 inline-block mr-1.5 text-stone-400"></i>
-                    Transparansi & Aturan
+                    Audit, Model & Log
                 </a>
             </nav>
 
-            <!-- Bagian Kanan: Kontak / Info Bantuan -->
+            <!-- Bagian Kanan: Kontak / Info Bantuan & Akun Sesi -->
             <div class="flex items-center gap-3">
-                <div class="hidden sm:flex items-center gap-2 text-xs font-semibold text-stone-600 bg-stone-100 px-3.5 py-1.5 rounded-full border border-stone-200">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <i data-lucide="phone" class="w-3.5 h-3.5 text-amber-600"></i>
-                    <span>Hotline: 1500-299</span>
+                <div class="hidden sm:flex items-center gap-2 text-xs font-semibold text-stone-600 bg-stone-100 px-3 py-1.5 rounded-full border border-stone-200">
+                    <span class="w-2 h-2 rounded-full {{ 'bg-emerald-500 animate-pulse' if db_status.is_supabase else 'bg-blue-500' }}"></span>
+                    <i data-lucide="database" class="w-3.5 h-3.5 text-stone-500"></i>
+                    <span class="hidden md:inline">{{ 'Supabase Cloud' if db_status.is_supabase else 'Database Siap' }}</span>
                 </div>
 
                 {% if is_logged_in %}
-                    <a href="{{ url_for('logout') }}" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-stone-700 bg-stone-100 hover:bg-stone-200 transition">
-                        Keluar Operator
+                    <div class="hidden md:flex items-center gap-2 px-3 py-1 rounded-xl bg-stone-100 border border-stone-200 text-xs">
+                        <span class="w-6 h-6 rounded-lg text-white font-bold flex items-center justify-center text-[10px]" style="background-color: {{ operator_avatar_color }};">
+                            {{ operator_role[:2]|upper }}
+                        </span>
+                        <div class="text-left">
+                            <div class="font-bold text-stone-900 leading-tight">{{ operator_name }}</div>
+                            <div class="text-[10px] text-stone-500 leading-tight">{{ operator_jabatan }}</div>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('logout') }}" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
+                        Keluar
                     </a>
                 {% else %}
-                    <a href="{{ url_for('login') }}" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-stone-600 hover:text-stone-900 transition">
-                        Masuk Petugas
+                    <a href="{{ url_for('login') }}" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-stone-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 transition flex items-center gap-1.5">
+                        <i data-lucide="shield" class="w-3.5 h-3.5 text-amber-700"></i>
+                        <span>Masuk Jabatan</span>
                     </a>
                 {% endif %}
 

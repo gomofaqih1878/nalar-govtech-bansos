@@ -122,9 +122,12 @@ function checkFormPolicies() {
     let html = '';
     if (pekerjaan === 'PNS/TNI/POLRI') {
         html += `
-            <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2 mb-2">
-                <i data-lucide="alert-triangle" class="w-4 h-4 flex-shrink-0 text-red-600"></i>
-                <span><strong>Blokir Mutlak:</strong> Sesuai Surat Edaran KPK & Regulasi Kemensos, ASN/TNI/POLRI dilarang menerima bansos APBN/APBD.</span>
+            <div class="p-3.5 bg-rose-50 border-2 border-rose-300 rounded-xl text-rose-900 text-xs flex items-start gap-2.5 mb-2 shadow-sm">
+                <i data-lucide="shield-alert" class="w-5 h-5 flex-shrink-0 text-rose-600 mt-0.5"></i>
+                <div class="space-y-0.5">
+                    <p class="font-bold text-rose-800 uppercase tracking-wide">Pencegahan Otomatis Sistem (Hard Gate):</p>
+                    <p class="text-rose-700 leading-relaxed">Sesuai <strong>Pasal 12 UU No. 13/2011 & SE KPK No. 07/01/01/2021</strong>, aparatur negara (ASN/TNI/POLRI) secara otomatis <strong>DIBLOKIR MUTLAK</strong> dari hak penerima bansos (probabilitas kelayakan dikunci 0.0%) tanpa memandang besaran gaji atau kondisi rumah tangga.</p>
+                </div>
             </div>
         `;
     }
@@ -235,16 +238,22 @@ function displayVerificationResults(input, data) {
     if (resultContainer) resultContainer.classList.remove('hidden');
     
     const isLayak = data.status === 'LAYAK';
+    const isPnsBlocked = data.is_pns_blocked || input.pekerjaan === 'PNS/TNI/POLRI';
     
     // Status Badge
     const statusBadge = document.getElementById('resStatusBadge');
     if (statusBadge) {
-        statusBadge.className = isLayak 
-            ? 'px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5'
-            : 'px-4 py-1.5 rounded-full text-sm font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1.5';
-        statusBadge.innerHTML = isLayak
-            ? '<i data-lucide="check-circle" class="w-4 h-4"></i> LAYAK MENERIMA BANSOS'
-            : '<i data-lucide="x-circle" class="w-4 h-4"></i> TIDAK LAYAK (REJECT)';
+        if (isPnsBlocked) {
+            statusBadge.className = 'px-4 py-1.5 rounded-full text-xs sm:text-sm font-black bg-rose-700 text-white border-2 border-rose-900 flex items-center gap-1.5 shadow-md animate-pulse';
+            statusBadge.innerHTML = '<i data-lucide="shield-alert" class="w-4 h-4 text-white"></i> DIBLOKIR MUTLAK SISTEM (ASN/TNI/POLRI)';
+        } else {
+            statusBadge.className = isLayak 
+                ? 'px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5'
+                : 'px-4 py-1.5 rounded-full text-sm font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1.5';
+            statusBadge.innerHTML = isLayak
+                ? '<i data-lucide="check-circle" class="w-4 h-4"></i> LAYAK MENERIMA BANSOS'
+                : '<i data-lucide="x-circle" class="w-4 h-4"></i> TIDAK LAYAK (REJECT)';
+        }
     }
     
     // Confidence & probabilities

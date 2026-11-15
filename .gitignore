@@ -14,6 +14,10 @@ __pycache__/
 # Environment variables & logs
 .env
 *.log
+*.db
+*.sqlite3
+*.docx
+*.pptx
 
 # OS files
 .DS_Store

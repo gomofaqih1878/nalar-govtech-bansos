@@ -324,5 +324,84 @@ class FlaskAppTestCase(unittest.TestCase):
         res_js.close()
         print(" [PASS] Static CSS and JS assets served cleanly from public/static.")
 
+    def test_lime_factor_stability(self):
+        """Test Point (3): LIME factor weights for small and large factors must be 100% stable/deterministic."""
+        payload = {
+            'pekerjaan': 'Buruh Harian',
+            'pendapatan': 1200000,
+            'tanggungan': 4,
+            'rumah': 'Tidak Permanen',
+            'listrik': 450,
+            'sanggahan': 'Permohonan bantuan keluarga prasejahtera'
+        }
+        res1 = self.app.post('/api/predict', json=payload)
+        data1 = json.loads(res1.data)['data']['explanation']
+
+        res2 = self.app.post('/api/predict', json=payload)
+        data2 = json.loads(res2.data)['data']['explanation']
+
+        res3 = self.app.post('/api/predict', json=payload)
+        data3 = json.loads(res3.data)['data']['explanation']
+
+        self.assertEqual(len(data1), len(data2))
+        self.assertEqual(len(data2), len(data3))
+
+        for f1, f2, f3 in zip(data1, data2, data3):
+            self.assertEqual(f1['feature'], f2['feature'])
+            self.assertEqual(f2['feature'], f3['feature'])
+            self.assertAlmostEqual(f1['weight'], f2['weight'], places=4)
+            self.assertAlmostEqual(f2['weight'], f3['weight'], places=4)
+
+        print(" [PASS] LIME factor weights are 100% deterministic and stable across multiple consecutive calls.")
+
+    def test_model_benchmark_rf_vs_dt(self):
+        """Test Point (4): Empirical 5-fold CV comparison proving Random Forest superiority over Single Decision Tree."""
+        response = self.app.get('/api/benchmark')
+        self.assertEqual(response.status_code, 200)
+        res_json = json.loads(response.data)
+        self.assertEqual(res_json['status'], 'success')
+        
+        bench = res_json['data']
+        rf = bench['random_forest']
+        dt = bench['decision_tree']
+        delta = bench['delta']
+
+        # Random Forest should have higher or equal ROC-AUC and accuracy, and lower variance
+        self.assertGreaterEqual(rf['roc_auc'], dt['roc_auc'])
+        self.assertGreaterEqual(rf['accuracy'], dt['accuracy'])
+        self.assertGreater(delta['variance_reduction_percent'], 0)
+        self.assertLess(rf['std_dev'], dt['std_dev'])
+        print(f" [PASS] Benchmark verified: RF ROC-AUC ({rf['roc_auc']}) >= DT ROC-AUC ({dt['roc_auc']}), Variance reduction: {delta['variance_reduction_percent']}%.")
+
+    def test_database_audit_logs_and_rbac(self):
+        """Test Point (5): Supabase/SQLite audit log persistence and Role-Based Access Control."""
+        # 1. Quick login as Auditor via 1-Click Role Switcher
+        login_res = self.app.get('/quick-login-demo?role=auditor', follow_redirects=True)
+        self.assertEqual(login_res.status_code, 200)
+
+        # 2. Query audit logs API
+        logs_res = self.app.get('/api/audit-logs')
+        self.assertEqual(logs_res.status_code, 200)
+        logs_json = json.loads(logs_res.data)
+        self.assertEqual(logs_json['status'], 'success')
+        self.assertTrue(len(logs_json['data']) > 0)
+        
+        # Verify the login action was logged
+        latest_action = logs_json['data'][0]
+        self.assertIn('operator_role', latest_action)
+
+        # 3. Export audit logs CSV
+        export_res = self.app.get('/api/export-audit-logs')
+        self.assertEqual(export_res.status_code, 200)
+        self.assertIn('text/csv', export_res.content_type)
+        csv_text = export_res.data.decode('utf-8')
+        self.assertIn('ID', csv_text)
+        self.assertIn('Aksi', csv_text)
+
+        # 4. Logout
+        logout_res = self.app.get('/logout', follow_redirects=True)
+        self.assertEqual(logout_res.status_code, 200)
+        print(" [PASS] Audit logs and RBAC verified with persistent database logging.")
+
 if __name__ == '__main__':
     unittest.main()
