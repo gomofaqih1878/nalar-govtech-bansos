@@ -41,7 +41,27 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Predict API (Layak + LIME explanation) works as expected.")
 
     def test_predict_api_pns(self):
-        payload = {
+        # Scenario 1: PNS with low income (Rp 1.000.000) - MUST still be strictly TIDAK LAYAK
+        payload_low_income = {
+            'pekerjaan': 'PNS/TNI/POLRI',
+            'pendapatan': 1000000,
+            'tanggungan': 4,
+            'rumah': 'Tidak Permanen',
+            'listrik': 450,
+            'sanggahan': 'Mohon dipertimbangkan'
+        }
+        response = self.app.post('/api/predict', json=payload_low_income)
+        self.assertEqual(response.status_code, 200)
+        data = json.loads(response.data)
+        self.assertEqual(data['data']['status'], 'TIDAK LAYAK')
+        self.assertEqual(data['data']['prob_layak'], 0.0)
+        self.assertEqual(data['data']['prob_tidak_layak'], 1.0)
+        self.assertTrue(any(n['type'] == 'danger' for n in data['data']['policy_notes']))
+        self.assertIn('Diskualifikasi', data['data']['complex_xai']['poverty_category'])
+        self.assertIn('UU No. 13', data['data']['complex_xai']['executive_summary_narrative'])
+
+        # Scenario 2: PNS with standard high income
+        payload_standard = {
             'pekerjaan': 'PNS/TNI/POLRI',
             'pendapatan': 8000000,
             'tanggungan': 2,
@@ -49,12 +69,12 @@ class FlaskAppTestCase(unittest.TestCase):
             'listrik': 2200,
             'sanggahan': 'Tolong evaluasi'
         }
-        response = self.app.post('/api/predict', json=payload)
-        self.assertEqual(response.status_code, 200)
-        data = json.loads(response.data)
-        self.assertEqual(data['data']['status'], 'TIDAK LAYAK')
-        self.assertTrue(any(n['type'] == 'danger' for n in data['data']['policy_notes']))
-        print(" [PASS] Predict API (PNS automatic policy check) works as expected.")
+        response2 = self.app.post('/api/predict', json=payload_standard)
+        self.assertEqual(response2.status_code, 200)
+        data2 = json.loads(response2.data)
+        self.assertEqual(data2['data']['status'], 'TIDAK LAYAK')
+        self.assertEqual(data2['data']['prob_layak'], 0.0)
+        print(" [PASS] Predict API (PNS automatic policy check with low income Rp 1.000.000) strictly enforces TIDAK LAYAK.")
 
     def test_pdf_generation(self):
         payload = {

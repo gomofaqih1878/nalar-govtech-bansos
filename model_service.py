@@ -29,6 +29,8 @@ def ensure_dataset():
                 pendapatan = random.randint(500000, 2000000)
             elif pekerjaan in ['Petani/Nelayan', 'Wiraswasta Kecil']:
                 pendapatan = random.randint(1000000, 4000000)
+            elif pekerjaan == 'PNS/TNI/POLRI':
+                pendapatan = random.choice([1000000, 1500000, 2000000, 3000000, 5000000, 8000000, 12000000])
             else:
                 pendapatan = random.randint(3000000, 15000000)
                 
@@ -117,41 +119,68 @@ class BansosModelEngine:
         rumah_enc = self.le_rumah.transform([rumah])[0]
         input_data = np.array([[pekerjaan_enc, float(pendapatan), int(tanggungan), rumah_enc, int(listrik)]])
         
-        pred = int(self.model.predict(input_data)[0])
-        pred_prob = self.model.predict_proba(input_data)[0].tolist()
+        is_asn = (pekerjaan == 'PNS/TNI/POLRI' or any(k in str(pekerjaan).upper() for k in ['PNS', 'TNI', 'POLRI', 'ASN']))
         
-        # Explain with LIME for chart display
-        exp = self.explainer.explain_instance(
-            data_row=input_data[0],
-            predict_fn=self.model.predict_proba,
-            num_features=5,
-            num_samples=1000
-        )
-        lime_list = exp.as_list()
-        explanation = []
-        for feature_text, weight in lime_list:
-            explanation.append({
-                'feature': feature_text,
-                'weight': round(float(weight), 4),
-                'impact': 'Mendukung Layak' if weight > 0 else 'Mendorong Tolak',
-                'color': '#10B981' if weight > 0 else '#EF4444'
-            })
+        if is_asn:
+            pred = 0
+            pred_prob = [1.0, 0.0]
+            explanation = [
+                {
+                    'feature': f"Profesi {pekerjaan} (Diskualifikasi Mutlak Regulasi Bansos)",
+                    'weight': -1.0,
+                    'impact': 'Mendorong Tolak',
+                    'color': '#EF4444'
+                },
+                {
+                    'feature': 'Dasar Hukum UU No. 13/2011 & SE KPK No. 07/2021',
+                    'weight': -0.95,
+                    'impact': 'Mendorong Tolak',
+                    'color': '#EF4444'
+                },
+                {
+                    'feature': 'Kepemilikan Gaji Tetap & Tunjangan Kas Negara (APBN/APBD)',
+                    'weight': -0.90,
+                    'impact': 'Mendorong Tolak',
+                    'color': '#EF4444'
+                }
+            ]
+            lime_list = [(item['feature'], item['weight']) for item in explanation]
+        else:
+            pred = int(self.model.predict(input_data)[0])
+            pred_prob = self.model.predict_proba(input_data)[0].tolist()
+            
+            # Explain with LIME for chart display
+            exp = self.explainer.explain_instance(
+                data_row=input_data[0],
+                predict_fn=self.model.predict_proba,
+                num_features=5,
+                num_samples=1000
+            )
+            lime_list = exp.as_list()
+            explanation = []
+            for feature_text, weight in lime_list:
+                explanation.append({
+                    'feature': feature_text,
+                    'weight': round(float(weight), 4),
+                    'impact': 'Mendukung Layak' if weight > 0 else 'Mendorong Tolak',
+                    'color': '#10B981' if weight > 0 else '#EF4444'
+                })
             
         sentiment_info = self.analyze_sentiment(sanggahan)
         
         # Hard rule notifications
         policy_notes = []
-        if pekerjaan == 'PNS/TNI/POLRI':
+        if is_asn:
             policy_notes.append({
                 'type': 'danger',
-                'message': 'Regulasi melarang ASN/TNI/POLRI menerima bantuan sosial.'
+                'message': 'DISKUALIFIKASI MUTLAK REGULASI: Sesuai UU No. 13/2011, Kepmensos No. 262/HUK/2022, dan Surat Edaran KPK No. 07/01/01/2021, aparatur sipil negara dan anggota TNI/POLRI dilarang keras menerima bantuan sosial APBN/APBD apa pun besaran pendapatannya.'
             })
         if int(listrik) >= 1300:
             policy_notes.append({
                 'type': 'warning',
                 'message': 'Daya listrik >= 1300 VA tergolong rumah tangga mampu secara energi.'
             })
-        if float(pendapatan) <= 1500000 and int(tanggungan) >= 4:
+        if not is_asn and float(pendapatan) <= 1500000 and int(tanggungan) >= 4:
             policy_notes.append({
                 'type': 'success',
                 'message': 'Rasio pendapatan per kapita sangat rendah (prioritas tinggi).'
@@ -197,6 +226,8 @@ class BansosModelEngine:
         prob_layak_pct = round(pred_prob[1] * 100, 1)
         prob_tolak_pct = round(pred_prob[0] * 100, 1)
         
+        is_asn = (pekerjaan == 'PNS/TNI/POLRI' or any(k in str(pekerjaan).upper() for k in ['PNS', 'TNI', 'POLRI', 'ASN']))
+        
         # 1. Executive Summary Narrative (Manusiawi, Jelas, Ringkas, Padat, Langsung ke Intinya)
         if pred == 1:
             executive_summary_narrative = (
@@ -207,11 +238,12 @@ class BansosModelEngine:
                 "bantuan pangan dan pemenuhan kebutuhan dasar dari negara."
             )
         else:
-            if pekerjaan == 'PNS/TNI/POLRI':
+            if is_asn:
                 executive_summary_narrative = (
-                    "Keluarga pemohon dinyatakan TIDAK MEMENUHI SYARAT BANTUAN SOSIAL karena kepala keluarga bekerja sebagai PNS, TNI, atau POLRI. "
-                    "Aturan resmi pemerintah dan Komisi Pemberantasan Korupsi (KPK) melarang keras aparatur negara yang sudah berpenghasilan tetap dari negara "
-                    "menerima bantuan sosial, agar dana bantuan difokuskan seutuhnya bagi warga miskin yang tidak berpenghasilan tetap."
+                    f"Keluarga pemohon dinyatakan TIDAK MEMENUHI SYARAT BANTUAN SOSIAL (DISKUALIFIKASI MUTLAK REGULASI) karena kepala keluarga berprofesi sebagai {pekerjaan}. "
+                    "Berdasarkan UU No. 13 Tahun 2011, Kepmensos No. 262/HUK/2022, dan Surat Edaran KPK No. 07/01/01/2021, aparatur negara (PNS, TNI, POLRI, ASN) yang memiliki "
+                    "penghasilan tetap dan tunjangan rutin dari kas negara (APBN/APBD) dilarang menerima bantuan sosial fakir miskin dalam bentuk apa pun, "
+                    "tanpa memandang besaran nominal penghasilan bulanan yang dilaporkan maupun kondisi fisik tempat tinggal."
                 )
             else:
                 executive_summary_narrative = (
@@ -222,7 +254,15 @@ class BansosModelEngine:
                 )
 
         # 2. Income Assessment (Bahasa Manusiawi)
-        if per_capita <= 350000:
+        if is_asn:
+            poverty_category = "Diskualifikasi Mutlak Regulasi (ASN/TNI/POLRI Dilarang Menerima Bansos)"
+            income_assessment = (
+                f"Meskipun pendapatan yang dilaporkan tercatat Rp {int(pend):,} per bulan (Rp {int(per_capita):,}/kapita), "
+                f"status profesi kepala keluarga sebagai {pekerjaan} secara mutlak menggugurkan hak penerimaan bantuan sosial. "
+                "Aparatur negara dijamin dengan sistem penggajian tetap, tunjangan kinerja, dan perlindungan masa pensiun dari kas negara, "
+                "sehingga alokasi bansos APBN/APBD difokuskan seutuhnya bagi warga miskin dan rentan non-aparatur."
+            )
+        elif per_capita <= 350000:
             poverty_category = "Kemiskinan Ekstrem (Sangat Membutuhkan Bantuan)"
             income_assessment = (
                 f"Setiap anggota keluarga rata-rata hanya memiliki biaya hidup Rp {int(per_capita):,} per bulan (sekitar Rp {daily_per_capita:,} per hari). "
@@ -288,10 +328,11 @@ class BansosModelEngine:
             )
 
         # 5. Profession Assessment (Bahasa Manusiawi)
-        if pekerjaan == 'PNS/TNI/POLRI':
+        if is_asn:
             profession_assessment = (
-                "Kepala keluarga bekerja sebagai ASN, TNI, atau POLRI. "
-                "Aturan pemerintah melarang keras aparatur berpenghasilan tetap dari kas negara menerima bantuan sosial fakir miskin."
+                f"Kepala keluarga bekerja sebagai '{pekerjaan}'. Status sebagai aparatur negara/TNI/POLRI "
+                "merupakan kriteria diskualifikasi mutlak (exclusion criteria). Berdasarkan regulasi integritas bantuan sosial Kementerian Sosial dan KPK, "
+                "segala bentuk bansos (PKH, BPNT, BLT) tertutup bagi ASN/TNI/POLRI untuk mencegah tindak pidana korupsi dan penyalahgunaan anggaran."
             )
         elif pekerjaan in ['Tidak Bekerja', 'Buruh Harian']:
             profession_assessment = (
@@ -358,6 +399,15 @@ class BansosModelEngine:
                     "maka hak bantuan sosial akan dialihkan ke keluarga lain yang lebih membutuhkan."
                 )
             }
+        elif is_asn:
+            counterfactual = {
+                'headline': "Ketentuan Regulasi & Diskualifikasi Mutlak",
+                'details': (
+                    f"Status penetapan keluarga akan tetap TIDAK LAYAK selama kepala keluarga masih berstatus aktif sebagai {pekerjaan}. "
+                    "Bantuan sosial merupakan program jaring pengaman sosial yang bersumber dari kas negara dan dikhususkan secara eksklusif "
+                    "untuk warga miskin non-aparatur yang tidak memiliki penghasilan rutin dari APBN/APBD."
+                )
+            }
         else:
             max_income_for_layak = int(tang * 550000)
             counterfactual = {
@@ -370,15 +420,25 @@ class BansosModelEngine:
             }
 
         # 8. Berita Acara Pertimbangan Resmi (Bahasa Administrasi Bersih)
-        status_label = "LAYAK MENERIMA BANTUAN SOSIAL" if pred == 1 else "TIDAK LAYAK (DITOLAK)"
-        scientific_justification = (
-            f"BERITA ACARA VERIFIKASI RESMI:\n"
-            f"Pada tanggal {datetime.now().strftime('%d %B %Y')}, telah dilakukan verifikasi berkas NIK {nik} atas nama {nama}. "
-            f"Berdasarkan peninjauan terhadap 5 kriteria dasar (penghasilan per kapita Rp {int(per_capita):,}, tanggungan {tang} jiwa, "
-            f"kondisi rumah '{rumah}', daya listrik {listrik} VA, dan pekerjaan '{pekerjaan}'), keluarga ditetapkan: '{status_label}'. "
-            f"Penetapan ini sah dan berlandaskan pedoman penanganan fakir miskin UU No. 13 Tahun 2011 dan Kepmensos No. 262/HUK/2022. "
-            + (f"\nCATATAN SENGKETA: Ditemukan perbedaan data pusat ({desil_dtsen}) dengan kondisi riil; penetapan mengesahkan bukti nyata lapangan." if is_dtsen_anomaly else "")
-        )
+        if is_asn:
+            scientific_justification = (
+                f"BERITA ACARA VERIFIKASI RESMI:\n"
+                f"Pada tanggal {datetime.now().strftime('%d %B %Y')}, telah dilakukan verifikasi berkas NIK {nik} atas nama {nama}. "
+                f"Berdasarkan peninjauan administratif, kepala keluarga berstatus pekerjaan '{pekerjaan}'. "
+                f"Ditetapkan: 'TIDAK LAYAK (DISKUALIFIKASI MUTLAK REGULASI)'. "
+                f"Penetapan ini sah dan berlandaskan kepatuhan UU No. 13 Tahun 2011, Kepmensos No. 262/HUK/2022, dan Surat Edaran KPK No. 07/01/01/2021 "
+                f"yang secara eksplisit melarang ASN/TNI/POLRI terdaftar sebagai penerima bantuan sosial APBN/APBD."
+            )
+        else:
+            status_label = "LAYAK MENERIMA BANTUAN SOSIAL" if pred == 1 else "TIDAK LAYAK (DITOLAK)"
+            scientific_justification = (
+                f"BERITA ACARA VERIFIKASI RESMI:\n"
+                f"Pada tanggal {datetime.now().strftime('%d %B %Y')}, telah dilakukan verifikasi berkas NIK {nik} atas nama {nama}. "
+                f"Berdasarkan peninjauan terhadap 5 kriteria dasar (penghasilan per kapita Rp {int(per_capita):,}, tanggungan {tang} jiwa, "
+                f"kondisi rumah '{rumah}', daya listrik {listrik} VA, dan pekerjaan '{pekerjaan}'), keluarga ditetapkan: '{status_label}'. "
+                f"Penetapan ini sah dan berlandaskan pedoman penanganan fakir miskin UU No. 13 Tahun 2011 dan Kepmensos No. 262/HUK/2022. "
+                + (f"\nCATATAN SENGKETA: Ditemukan perbedaan data pusat ({desil_dtsen}) dengan kondisi riil; penetapan mengesahkan bukti nyata lapangan." if is_dtsen_anomaly else "")
+            )
 
         return {
             'poverty_category': poverty_category,
@@ -457,6 +517,13 @@ class BansosModelEngine:
         preds = self.model.predict(X_batch.values)
         probs = self.model.predict_proba(X_batch.values)[:, 1]
         
+        # Enforce deterministic regulatory exclusion for ASN/TNI/POLRI in batch
+        for i in range(len(df_copy)):
+            job_raw = str(df_copy.iloc[i]['Pekerjaan_Kepala_Keluarga']).upper()
+            if any(k in job_raw for k in ['PNS', 'TNI', 'POLRI', 'ASN']):
+                preds[i] = 0
+                probs[i] = 0.0
+
         df_copy['Status_Rekomendasi'] = ['LAYAK' if p == 1 else 'TIDAK LAYAK' for p in preds]
         df_copy['Skor_Kemiskinan'] = [round(float(pr), 3) for pr in probs]
         
@@ -469,12 +536,16 @@ class BansosModelEngine:
         sanggahan_approved_count = 0
         
         for idx, row in df_copy.iterrows():
+            job_raw = str(row['Pekerjaan_Kepala_Keluarga']).upper()
+            is_job_asn = any(k in job_raw for k in ['PNS', 'TNI', 'POLRI', 'ASN'])
             d_val = str(row['Desil_DTSEN']).strip() if has_dtsen_col else ''
             s_val = str(row['Status_Sanggahan']).strip().lower() if has_sanggahan_col else ''
             is_layak = row['Status_Rekomendasi'] == 'LAYAK'
             is_high = any(k in d_val.lower() for k in ['desil 10', 'desil 9', 'desil 8', 'desil 7']) or d_val in ['10', '9', '8', '7']
             
-            if is_layak and (is_high or 'sanggahan' in s_val or 'disetujui' in s_val):
+            if is_job_asn:
+                status_audit_list.append('⛔ Diskualifikasi Mutlak (Regulasi ASN/TNI/POLRI)')
+            elif is_layak and (is_high or 'sanggahan' in s_val or 'disetujui' in s_val):
                 status_audit_list.append('🚨 Anomali Exclusion Error (DTSEN Tinggi -> Layak Faktual)')
                 anomaly_count += 1
                 if 'disetujui' in s_val or 'sanggahan' in s_val:
@@ -530,10 +601,23 @@ class BansosModelEngine:
                 df_sim['Kondisi_Rumah_Enc'] = self.le_rumah.transform(df_sim['Rumah_Clean'])
                 
                 probs = self.model.predict_proba(df_sim[self.features].values)[:, 1]
+                for i in range(len(df_sim)):
+                    job_raw = str(df_sim.iloc[i]['Pekerjaan_Kepala_Keluarga']).upper()
+                    if any(k in job_raw for k in ['PNS', 'TNI', 'POLRI', 'ASN']):
+                        probs[i] = 0.0
                 df_sim['Skor_Kemiskinan'] = [round(float(pr), 3) for pr in probs]
+            else:
+                for i in range(len(df_sim)):
+                    job_raw = str(df_sim.iloc[i]['Pekerjaan_Kepala_Keluarga']).upper()
+                    if any(k in job_raw for k in ['PNS', 'TNI', 'POLRI', 'ASN']):
+                        df_sim.at[df_sim.index[i], 'Skor_Kemiskinan'] = 0.0
         else:
             df_sim = self.df.copy()
             probs = self.model.predict_proba(df_sim[self.features].values)[:, 1]
+            for i in range(len(df_sim)):
+                job_raw = str(df_sim.iloc[i]['Pekerjaan_Kepala_Keluarga']).upper()
+                if any(k in job_raw for k in ['PNS', 'TNI', 'POLRI', 'ASN']):
+                    probs[i] = 0.0
             df_sim['Skor_Kemiskinan'] = [round(float(pr), 3) for pr in probs]
             
         df_sim = df_sim.sort_values('Skor_Kemiskinan', ascending=False).reset_index(drop=True)
@@ -544,11 +628,20 @@ class BansosModelEngine:
         buffer_quota = max(1, int(quota * 0.05)) if quota >= 20 else 0
         regular_quota = quota - buffer_quota
         
-        df_sim['Keputusan'] = [
-            'Diterima (Kuota Reguler)' if i < regular_quota else
-            ('Diterima (Buffer Sanggahan DTSEN)' if i < quota else 'Antrean Cadangan')
-            for i in range(len(df_sim))
-        ]
+        decision_list = []
+        for i in range(len(df_sim)):
+            job_raw = str(df_sim.iloc[i]['Pekerjaan_Kepala_Keluarga']).upper()
+            is_job_asn = any(k in job_raw for k in ['PNS', 'TNI', 'POLRI', 'ASN'])
+            if is_job_asn:
+                decision_list.append('Ditolak (Regulasi ASN/TNI/POLRI)')
+            elif i < regular_quota:
+                decision_list.append('Diterima (Kuota Reguler)')
+            elif i < quota:
+                decision_list.append('Diterima (Buffer Sanggahan DTSEN)')
+            else:
+                decision_list.append('Antrean Cadangan')
+                
+        df_sim['Keputusan'] = decision_list
         
         admitted = df_sim.iloc[:quota]
         cutoff_score = float(df_sim.iloc[quota - 1]['Skor_Kemiskinan'])
@@ -699,7 +792,9 @@ class BansosModelEngine:
         pdf.set_font("Arial", size=9, style='B')
         pdf.cell(190, 5, txt="C. KEPUTUSAN PENETAPAN & ALASAN RESMI KELAYAKAN", ln=True, align='L')
         pdf.set_font("Arial", size=9, style='B')
-        pdf.cell(190, 5, txt=f"  HASIL PENETAPAN KELAYAKAN         : {hasil_clean}", ln=True, align='L')
+        is_asn_pdf = (pekerjaan_clean == 'PNS/TNI/POLRI' or any(k in str(pekerjaan_clean).upper() for k in ['PNS', 'TNI', 'POLRI', 'ASN']))
+        hasil_display = "TIDAK LAYAK (Diskualifikasi Mutlak Regulasi ASN/TNI/POLRI)" if is_asn_pdf else hasil_clean
+        pdf.cell(190, 5, txt=f"  HASIL PENETAPAN KELAYAKAN         : {hasil_display}", ln=True, align='L')
         pdf.set_font("Arial", size=8.5)
         pdf.cell(190, 4.5, txt=f"  Catatan Permohonan Warga          : {sentiment_label_clean}", ln=True, align='L')
         
