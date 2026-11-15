@@ -96,7 +96,7 @@
                 <a href="{{ url_for('audit') }}" 
                    class="px-4 py-2 rounded-lg transition-colors {{ 'bg-stone-900 text-white font-semibold' if request.path == '/audit' else 'text-stone-600 hover:text-stone-900 hover:bg-stone-100' }}">
                     <i data-lucide="shield-check" class="w-4 h-4 inline-block mr-1.5 text-stone-400"></i>
-                    Audit, Model & Log
+                    Uji Keadilan &amp; Rekam Jejak
                 </a>
             </nav>
 
@@ -140,7 +140,7 @@
             <a href="{{ url_for('index') }}" class="block px-3 py-2 rounded-lg text-stone-800 font-medium hover:bg-stone-100">Cek Kelayakan</a>
             <a href="{{ url_for('simulasi') }}" class="block px-3 py-2 rounded-lg text-stone-800 font-medium hover:bg-stone-100">Simulasi Kuota APBN</a>
             <a href="{{ url_for('massal') }}" class="block px-3 py-2 rounded-lg text-stone-800 font-medium hover:bg-stone-100">Pemrosesan CSV Massal</a>
-            <a href="{{ url_for('audit') }}" class="block px-3 py-2 rounded-lg text-stone-800 font-medium hover:bg-stone-100">Transparansi & Aturan</a>
+            <a href="{{ url_for('audit') }}" class="block px-3 py-2 rounded-lg text-stone-800 font-medium hover:bg-stone-100">Uji Keadilan &amp; Rekam Jejak</a>
             <div class="pt-2 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
                 <span>Hotline Kemensos: 1500-299</span>
                 {% if not is_logged_in %}

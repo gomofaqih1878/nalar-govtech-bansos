@@ -192,7 +192,7 @@ class FlaskAppTestCase(unittest.TestCase):
     def test_audit_page(self):
         response = self.app.get('/audit')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'Audit Transparansi', response.data)
+        self.assertIn(b'Uji Kejujuran', response.data)
         print(" [PASS] Audit page rendered.")
 
     def test_custom_batch_to_simulasi_flow(self):

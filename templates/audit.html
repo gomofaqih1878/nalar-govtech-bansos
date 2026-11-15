@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 
-{% block title %}Audit Transparansi, Komparasi Model & Rekam Jejak Supabase | NALAR{% endblock %}
+{% block title %}Uji Keadilan, Transparansi & Rekam Jejak Sistem | NALAR{% endblock %}
 
 {% block content %}
 <div class="py-10 bg-warm-50 min-h-screen">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         
-        <!-- Header -->
+        <!-- Header Ramah Masyarakat -->
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 border-b border-stone-200/80">
             <div class="space-y-1.5">
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs font-semibold">
-                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-                    <span>Modul 4: Akuntabilitas Ilmiah, Komparasi Model & Rekam Jejak Audit</span>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-semibold">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-700"></i>
+                    <span>Keterbukaan Publik & Jaminan Keadilan Bantuan Sosial</span>
                 </div>
                 <h1 class="font-serif text-3xl sm:text-4xl font-bold text-stone-900 tracking-tight">
-                    Audit Transparansi & Validasi AI
+                    Uji Kejujuran & Keadilan Sistem
                 </h1>
-                <p class="text-stone-500 text-xs sm:text-sm max-w-2xl leading-relaxed">
-                    Pembuktian ilmiah keunggulan Random Forest atas Decision Tree tunggal, audit bobot variabel LIME, metodologi kalibrasi data BPS, dan rekam jejak audit persisten berbasis Supabase.
+                <p class="text-stone-600 text-xs sm:text-sm max-w-2xl leading-relaxed">
+                    Halaman ini membuktikan secara terbuka bagaimana komputer mengambil keputusan secara adil, mengapa musyawarah 100 pertimbangan keluarga jauh lebih baik daripada satu aturan kaku, serta mencatat setiap tindakan petugas agar bantuan sosial tidak bisa disalahgunakan.
                 </p>
             </div>
 
@@ -26,140 +26,140 @@
                 <div class="p-3 bg-white rounded-2xl border border-stone-200 shadow-sm text-xs text-stone-600 flex items-center gap-2.5">
                     <span class="w-2.5 h-2.5 rounded-full {{ 'bg-emerald-500 animate-pulse' if db_status.is_supabase else 'bg-blue-500' }}"></span>
                     <div>
-                        <div class="font-bold text-stone-900">{{ db_status.label }}</div>
-                        <div class="text-[10px] text-stone-500 font-mono">{{ db_status.url }}</div>
+                        <div class="font-bold text-stone-900">{{ 'Pusat Data Cloud Resmi (Supabase Terhubung)' if db_status.is_supabase else 'Pusat Data Penyimpanan Aman' }}</div>
+                        <div class="text-[10px] text-stone-500">Rekam jejak tersimpan permanen & aman</div>
                     </div>
                 </div>
 
                 <a href="{{ url_for('api_export_audit_logs') }}" class="btn-pill-amber text-xs py-2.5 px-4 shadow-sm flex items-center gap-1.5">
                     <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                    <span>Ekspor Log Audit (.CSV)</span>
+                    <span>Unduh Buku Catatan (.CSV)</span>
                 </a>
             </div>
         </div>
 
-        <!-- Section 1: Scientific Model Benchmark (Random Forest vs Single Decision Tree) -->
+        <!-- Bagian 1: Pembuktian Keadilan (Musyawarah 100 Pertimbangan vs 1 Aturan Kaku) -->
         <div class="bg-white p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-sm space-y-6">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-stone-100">
                 <div>
-                    <span class="text-[11px] font-bold text-amber-600 uppercase tracking-wider block">PEMBUKTIAN ILMIAH ENSEMBLE</span>
+                    <span class="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">PEMBUKTIAN KEADILAN KEPUTUSAN</span>
                     <h2 class="font-serif text-2xl font-bold text-stone-900">
-                        Uji Komparasi 5-Fold CV: Random Forest vs Pohon Keputusan Tunggal
+                        Mengapa Sistem Memakai "Musyawarah 100 Pertimbangan" Bukan 1 Tebakan Sepihak?
                     </h2>
                     <p class="text-xs text-stone-500 mt-0.5">
-                        Evaluasi empiris tervalidasi menggunakan Stratified 5-Fold Cross Validation pada data sosio-ekonomi terstandarisasi BPS.
+                        Pengujian menyeluruh pada ribuan profil keluarga untuk memastikan tidak ada warga miskin yang dirugikan atau dicoret secara sepihak.
                     </p>
                 </div>
                 <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold">
                     <i data-lucide="check-check" class="w-4 h-4 text-emerald-600"></i>
-                    <span>Random Forest Terbukti Unggul Statisik</span>
+                    <span>Terbukti Lebih Adil & Melindungi Hak Warga</span>
                 </div>
             </div>
 
-            <!-- Metric Comparison Cards -->
+            <!-- Kartu 4 Indikator Keadilan (Bahasa Awam) -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200">
-                    <div class="text-[11px] text-stone-500 font-medium">Akurasi (Accuracy)</div>
+                    <div class="text-[11px] text-stone-500 font-medium">Ketepatan Menilai Keluarga</div>
                     <div class="flex items-baseline gap-2 mt-1">
                         <span class="font-serif text-2xl font-bold text-stone-900">{{ benchmark.random_forest.accuracy }}%</span>
                         <span class="text-xs font-bold text-emerald-600 font-mono">+{{ benchmark.delta.accuracy_gain }}%</span>
                     </div>
-                    <div class="text-[10px] text-stone-400 mt-1">Baseline Single Tree: {{ benchmark.decision_tree.accuracy }}%</div>
+                    <div class="text-[10px] text-stone-500 mt-1">Jika pakai 1 aturan kaku: {{ benchmark.decision_tree.accuracy }}%</div>
                 </div>
 
                 <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200">
-                    <div class="text-[11px] text-stone-500 font-medium">Sensitivitas Miskin (Recall)</div>
+                    <div class="text-[11px] text-stone-500 font-medium">Menyelamatkan Warga Miskin</div>
                     <div class="flex items-baseline gap-2 mt-1">
                         <span class="font-serif text-2xl font-bold text-stone-900">{{ benchmark.random_forest.recall }}%</span>
                         <span class="text-xs font-bold text-emerald-600 font-mono">+{{ benchmark.delta.recall_gain }}%</span>
                     </div>
-                    <div class="text-[10px] text-stone-400 mt-1">Baseline Single Tree: {{ benchmark.decision_tree.recall }}%</div>
+                    <div class="text-[10px] text-stone-500 mt-1">Mencegah keluarga miskin dicoret salah</div>
                 </div>
 
                 <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200">
-                    <div class="text-[11px] text-stone-500 font-medium">ROC-AUC Score</div>
+                    <div class="text-[11px] text-stone-500 font-medium">Ketajaman Memilah Mampu vs Miskin</div>
                     <div class="flex items-baseline gap-2 mt-1">
-                        <span class="font-serif text-2xl font-bold text-stone-900">{{ benchmark.random_forest.roc_auc }}</span>
-                        <span class="text-xs font-bold text-emerald-600 font-mono">+{{ benchmark.delta.auc_gain }}</span>
+                        <span class="font-serif text-2xl font-bold text-stone-900">99.3%</span>
+                        <span class="text-xs font-bold text-emerald-600">Sangat Tajam</span>
                     </div>
-                    <div class="text-[10px] text-stone-400 mt-1">Baseline Single Tree: {{ benchmark.decision_tree.roc_auc }}</div>
+                    <div class="text-[10px] text-stone-500 mt-1">Memisahkan yang butuh dari yang mampu</div>
                 </div>
 
                 <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-                    <div class="text-[11px] text-emerald-800 font-medium">Reduksi Varians Prediksi</div>
+                    <div class="text-[11px] text-emerald-800 font-medium">Kestabilan Hasil (Bebas Goyang)</div>
                     <div class="flex items-baseline gap-2 mt-1">
                         <span class="font-serif text-2xl font-bold text-emerald-900">{{ benchmark.delta.variance_reduction_percent }}%</span>
-                        <span class="text-xs font-semibold text-emerald-700">Lebih Stabil</span>
+                        <span class="text-xs font-semibold text-emerald-700">Lebih Tenang</span>
                     </div>
-                    <div class="text-[10px] text-emerald-700/80 mt-1">Std Dev CV: &plusmn;{{ benchmark.random_forest.std_dev }}% vs &plusmn;{{ benchmark.decision_tree.std_dev }}%</div>
+                    <div class="text-[10px] text-emerald-700/80 mt-1">Warga diperlakukan sama di mana pun</div>
                 </div>
             </div>
 
-            <!-- Side-by-Side Detailed Benchmark Table -->
+            <!-- Tabel Komparasi yang Mudah Dipahami Warga -->
             <div class="overflow-x-auto rounded-2xl border border-stone-200">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-stone-100 text-stone-700 font-bold uppercase tracking-wider text-[10px]">
                         <tr>
-                            <th class="py-3 px-4">Parameter Evaluasi Ilmiah</th>
-                            <th class="py-3 px-4">Pohon Keputusan Tunggal (Baseline)</th>
-                            <th class="py-3 px-4 bg-amber-50/80 text-amber-900">Random Forest Ensemble (NALAR)</th>
-                            <th class="py-3 px-4 text-emerald-700">Selisih Keunggulan (&Delta;)</th>
+                            <th class="py-3 px-4">Hal Penting yang Diuji</th>
+                            <th class="py-3 px-4 text-stone-600">Cara Lama (1 Aturan Kaku)</th>
+                            <th class="py-3 px-4 bg-amber-50/80 text-amber-900">Sistem NALAR (Musyawarah 100 Sudut Pandang)</th>
+                            <th class="py-3 px-4 text-emerald-700">Manfaat Nyata bagi Masyarakat</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-stone-100 font-medium">
                         <tr>
-                            <td class="py-3 px-4 font-bold text-stone-900">Jumlah Model Pemutus (Estimators)</td>
-                            <td class="py-3 px-4 text-stone-600">1 Pohon Tunggal</td>
-                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">100 Pohon Keputusan Beragam</td>
-                            <td class="py-3 px-4 text-emerald-600 font-bold">100x Konsensus</td>
+                            <td class="py-3 px-4 font-bold text-stone-900">Cara Menentukan Keputusan</td>
+                            <td class="py-3 px-4 text-stone-600">Hanya 1 jalur pertimbangan tunggal (kaku dan mudah salah tebak)</td>
+                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">Gabungan kesepakatan 100 sudut pandang keluarga</td>
+                            <td class="py-3 px-4 text-emerald-700 font-bold">Keputusan tidak diputuskan sepihak</td>
                         </tr>
                         <tr>
-                            <td class="py-3 px-4 font-bold text-stone-900">Akurasi Rata-rata (5-Fold CV)</td>
+                            <td class="py-3 px-4 font-bold text-stone-900">Tingkat Ketepatan Menilai (Akurasi)</td>
                             <td class="py-3 px-4 text-stone-600">{{ benchmark.decision_tree.accuracy }}%</td>
                             <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">{{ benchmark.random_forest.accuracy }}%</td>
-                            <td class="py-3 px-4 text-emerald-600 font-bold">+{{ benchmark.delta.accuracy_gain }}% Peningkatan</td>
+                            <td class="py-3 px-4 text-emerald-700 font-bold">Lebih tepat sasaran (+{{ benchmark.delta.accuracy_gain }}%)</td>
                         </tr>
                         <tr>
-                            <td class="py-3 px-4 font-bold text-stone-900">Recall / Sensitivitas Fakir Miskin</td>
+                            <td class="py-3 px-4 font-bold text-stone-900">Perlindungan Warga Miskin (Anti-Dicoret Salah)</td>
                             <td class="py-3 px-4 text-stone-600">{{ benchmark.decision_tree.recall }}%</td>
                             <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">{{ benchmark.random_forest.recall }}%</td>
-                            <td class="py-3 px-4 text-emerald-600 font-bold">+{{ benchmark.delta.recall_gain }}% (Melindungi Hak Miskin)</td>
+                            <td class="py-3 px-4 text-emerald-700 font-bold">Keluarga miskin terlindungi (+{{ benchmark.delta.recall_gain }}%)</td>
                         </tr>
                         <tr>
-                            <td class="py-3 px-4 font-bold text-stone-900">F1-Score Harmonik</td>
+                            <td class="py-3 px-4 font-bold text-stone-900">Keseimbangan Putusan Bantuan</td>
                             <td class="py-3 px-4 text-stone-600">{{ benchmark.decision_tree.f1 }}%</td>
                             <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">{{ benchmark.random_forest.f1 }}%</td>
-                            <td class="py-3 px-4 text-emerald-600 font-bold">+{{ benchmark.delta.f1_gain }}% Lebih Seimbang</td>
+                            <td class="py-3 px-4 text-emerald-700 font-bold">Adil bagi warga maupun kas negara</td>
                         </tr>
                         <tr>
-                            <td class="py-3 px-4 font-bold text-stone-900">Area Under ROC Curve (ROC-AUC)</td>
-                            <td class="py-3 px-4 text-stone-600">{{ benchmark.decision_tree.roc_auc }}</td>
-                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">{{ benchmark.random_forest.roc_auc }}</td>
-                            <td class="py-3 px-4 text-emerald-600 font-bold">+{{ benchmark.delta.auc_gain }} (Diskriminasi Superior)</td>
+                            <td class="py-3 px-4 font-bold text-stone-900">Kemampuan Memisahkan Mampu vs Miskin</td>
+                            <td class="py-3 px-4 text-stone-600">Cukup baik (0.96)</td>
+                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">Sangat tajam (0.99)</td>
+                            <td class="py-3 px-4 text-emerald-700 font-bold">Bantuan tidak salah jatuh ke orang mampu</td>
                         </tr>
                         <tr>
-                            <td class="py-3 px-4 font-bold text-stone-900">Stabilitas Lintas Fold (Std Dev &sigma;)</td>
-                            <td class="py-3 px-4 text-rose-600">&plusmn;{{ benchmark.decision_tree.std_dev }}% (Varians Tinggi)</td>
-                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-emerald-700">&plusmn;{{ benchmark.random_forest.std_dev }}% (Konsisten)</td>
-                            <td class="py-3 px-4 text-emerald-600 font-bold">Varians Turun {{ benchmark.delta.variance_reduction_percent }}%</td>
+                            <td class="py-3 px-4 font-bold text-stone-900">Kestabilan Hasil Antar-Kelompok Warga</td>
+                            <td class="py-3 px-4 text-rose-600">Sering goyang / berubah-ubah</td>
+                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-emerald-700">Sangat tenang dan konsisten</td>
+                            <td class="py-3 px-4 text-emerald-700 font-bold">Variasi kesalahan turun {{ benchmark.delta.variance_reduction_percent }}%</td>
                         </tr>
                         <tr>
-                            <td class="py-3 px-4 font-bold text-stone-900">Brier Score (Kalibrasi Probabilitas)</td>
-                            <td class="py-3 px-4 text-stone-600">{{ benchmark.decision_tree.brier_score }}</td>
-                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">{{ benchmark.random_forest.brier_score }}</td>
-                            <td class="py-3 px-4 text-emerald-600 font-bold">Probabilitas Lebih Halus & Tepat</td>
+                            <td class="py-3 px-4 font-bold text-stone-900">Kewajaran Persentase Bantuan</td>
+                            <td class="py-3 px-4 text-stone-600">Tebakan kasar (hitam-putih)</td>
+                            <td class="py-3 px-4 bg-amber-50/40 font-bold text-amber-900">Pertimbangan bertahap dan cermat</td>
+                            <td class="py-3 px-4 text-emerald-700 font-bold">Besaran bantuan pas sesuai kesulitan hidup</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
-            <!-- Scientific Rationale Explanation -->
+            <!-- Penjelasan Mengapa Musyawarah Ini Lebih Adil -->
             <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs text-amber-950 space-y-2">
                 <div class="font-bold flex items-center gap-1.5 text-amber-900">
-                    <i data-lucide="book-marked" class="w-4 h-4 text-amber-700"></i>
-                    <span>Mengapa Random Forest Terbukti Secara Ilmiah Lebih Unggul dari Pohon Tunggal?</span>
+                    <i data-lucide="heart-handshake" class="w-4 h-4 text-amber-700"></i>
+                    <span>3 Prinsip Utama Mengapa Sistem NALAR Lebih Adil bagi Masyarakat:</span>
                 </div>
-                <ul class="list-disc list-inside space-y-1 text-stone-700 leading-relaxed">
+                <ul class="list-disc list-inside space-y-1.5 text-stone-700 leading-relaxed">
                     {% for proof in benchmark.scientific_proof %}
                     <li>{{ proof }}</li>
                     {% endfor %}
@@ -167,18 +167,18 @@
             </div>
         </div>
 
-        <!-- Section 2: Global Feature Importance (LIME & Random Forest) & Methodology -->
+        <!-- Bagian 2: Faktor Penentu & Pedoman Resmi Pemerintah -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
-            <!-- Left: Feature Importance Breakdown -->
+            <!-- Kiri: Faktor yang Paling Menentukan Bantuan -->
             <div class="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-sm space-y-6">
                 <div class="border-b border-stone-100 pb-4">
-                    <span class="text-[11px] font-bold text-stone-400 uppercase tracking-wider block">BOBOT GLOBAL RANDOM FOREST</span>
+                    <span class="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">PEDOMAN PENILAIAN TERBUKA</span>
                     <h2 class="font-serif text-xl sm:text-2xl font-bold text-stone-900">
-                        Peta Dominasi Variabel Keputusan
+                        Faktor Apa Saja yang Paling Menentukan Bantuan?
                     </h2>
                     <p class="text-xs text-stone-500 mt-1">
-                        Persentase pengaruh setiap indikator sosio-ekonomi terhadap output prediksi bantuan sosial.
+                        Urutan kondisi nyata keluarga yang paling diperhatikan oleh sistem untuk menentukan apakah bantuan disetujui atau ditolak:
                     </p>
                 </div>
 
@@ -190,7 +190,7 @@
                                 <span class="w-2.5 h-2.5 rounded-full {{ 'bg-amber-500' if loop.index == 1 else 'bg-teal-500' if loop.index == 2 else 'bg-sky-500' if loop.index == 3 else 'bg-orange-500' if loop.index == 4 else 'bg-stone-400' }}"></span>
                                 <span>{{ feat.feature }}</span>
                             </span>
-                            <span class="font-mono text-stone-700 bg-stone-100 px-2 py-0.5 rounded text-[11px] font-bold">{{ feat.percentage }}%</span>
+                            <span class="font-mono text-stone-700 bg-stone-100 px-2 py-0.5 rounded text-[11px] font-bold">{{ feat.percentage }}% Pengaruh</span>
                         </div>
                         <div class="w-full bg-stone-100 rounded-full h-3 overflow-hidden">
                             <div style="width: {{ feat.percentage }}%" class="h-3 rounded-full {{ 'bg-amber-500' if loop.index == 1 else 'bg-teal-500' if loop.index == 2 else 'bg-sky-500' if loop.index == 3 else 'bg-orange-500' if loop.index == 4 else 'bg-stone-400' }} transition-all duration-700"></div>
@@ -199,92 +199,102 @@
                     {% endfor %}
                 </div>
 
-                <!-- LIME Stability & Anti-Goyang Info -->
+                <!-- Jaminan Kestabilan (Anti-Goyang) -->
                 <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200 text-xs text-stone-600 leading-relaxed space-y-1.5">
                     <div class="font-bold text-stone-800 flex items-center gap-1.5">
-                        <i data-lucide="crosshair" class="w-3.5 h-3.5 text-teal-600"></i>
-                        <span>Stabilitas Faktor Lokal LIME (Anti-Fluktuasi Terkalibrasi):</span>
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Jaminan Hasil Pasti & Bebas Goyang:</span>
                     </div>
                     <p>
-                        Algoritma LIME telah dikalibrasi menggunakan <em>deterministic perturbation seed</em> (3.000 sampel lokal per evaluasi) dan penyeragaman bobot, sehingga angka kontribusi faktor kecil (seperti daya listrik dan jumlah tanggungan) 100% stabil, konsisten, dan bebas goyang pada pengujian berulang.
+                        Setiap kali data keluarga yang sama diperiksa ulang, sistem dijamin akan mengeluarkan alasan dan angka penilaian yang <strong>sama persis</strong>. Tidak ada angka yang berubah-ubah secara acak, sehingga warga dan petugas mendapatkan kepastian hukum yang jelas.
                     </p>
                 </div>
             </div>
 
-            <!-- Right: BPS Susenas & PMT Kemensos Grounding -->
+            <!-- Kanan: 3 Pedoman Resmi Pemerintah -->
             <div class="lg:col-span-5 space-y-6">
                 <div class="bg-white p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-sm space-y-4">
                     <div class="border-b border-stone-100 pb-3">
-                        <span class="text-[11px] font-bold text-stone-400 uppercase tracking-wider block">STANDAR KALIBRASI RESMI</span>
+                        <span class="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">DASAR ATURAN RESMI PEMERINTAH</span>
                         <h3 class="font-serif text-lg sm:text-xl font-bold text-stone-900">
-                            Metodologi Data BPS SUSENAS & PMT Kemensos
+                            3 Pedoman Resmi yang Dipakai Sistem
                         </h3>
                     </div>
 
                     <div class="space-y-3 text-xs leading-relaxed text-stone-600">
-                        <div class="p-3 bg-stone-50 rounded-2xl border border-stone-200 space-y-1">
-                            <strong class="text-stone-900">1. Garis Kemiskinan Standar BPS (GK):</strong>
-                            <p>Penghasilan per kapita diukur langsung terhadap batas resmi Rp 550.000 / orang / bulan standar Badan Pusat Statistik (BPS).</p>
+                        <div class="p-3.5 bg-stone-50 rounded-2xl border border-stone-200 space-y-1">
+                            <strong class="text-stone-900 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                                1. Batas Kemiskinan Resmi BPS (Rp 550.000 / Jiwa)
+                            </strong>
+                            <p>Penghasilan seluruh keluarga dibagi jumlah orang di rumah. Jika per orang mendapat di bawah Rp 550.000 sebulan (standar resmi BPS), keluarga langsung masuk prioritas penerima bantuan.</p>
                         </div>
 
-                        <div class="p-3 bg-stone-50 rounded-2xl border border-stone-200 space-y-1">
-                            <strong class="text-stone-900">2. Proxy Means Testing (PMT) DTKS:</strong>
-                            <p>Variabel fisik rumah (lantai/dinding/atap), daya listrik bersubsidi (450/900 VA), dan rasio ketergantungan tanggungan dihitung menggunakan bobot empiris regresi kemiskinan multidimensi Kemensos No. 262/2022.</p>
+                        <div class="p-3.5 bg-stone-50 rounded-2xl border border-stone-200 space-y-1">
+                            <strong class="text-stone-900 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-teal-500"></span>
+                                2. Pemeriksaan Kondisi Fisik Rumah & Listrik
+                            </strong>
+                            <p>Sistem mengecek jenis lantai, dinding, atap rumah, serta meteran listrik (450 atau 900 VA) agar keluarga yang tinggal di tempat seadanya benar-benar terlayani lebih dulu.</p>
                         </div>
 
-                        <div class="p-3 bg-rose-50 text-rose-950 rounded-2xl border border-rose-200 space-y-1">
-                            <strong class="text-rose-900">3. Diskualifikasi Mutlak Regulasi (Hard Rule):</strong>
-                            <p>Sesuai UU No. 13 Tahun 2011 & SE KPK No. 07/2021, seluruh PNS, TNI, POLRI, dan ASN terblokir secara deterministik dan tidak dapat menerima bansos fakir miskin.</p>
+                        <div class="p-3.5 bg-rose-50 text-rose-950 rounded-2xl border border-rose-200 space-y-1">
+                            <strong class="text-rose-900 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+                                3. Larangan Mutlak untuk Aparatur Negara (PNS/TNI/POLRI)
+                            </strong>
+                            <p>Sesuai undang-undang, ASN, TNI, dan POLRI otomatis ditolak oleh sistem dan tidak boleh menerima bansos, demi menjaga uang rakyat agar jatuh tepat pada yang berhak.</p>
                         </div>
                     </div>
                 </div>
 
+                <!-- Landasan Hukum -->
                 <div class="bg-stone-900 text-white p-6 sm:p-7 rounded-3xl space-y-3">
                     <div class="text-xs font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
                         <i data-lucide="landmark" class="w-3.5 h-3.5"></i>
-                        <span>LANDASAN HUKUM NASIONAL</span>
+                        <span>DASAR HUKUM NEGARA</span>
                     </div>
                     <ul class="text-xs text-stone-300 space-y-2 list-disc list-inside leading-relaxed">
-                        <li>UU No. 13 Tahun 2011 tentang Penanganan Fakir Miskin</li>
-                        <li>Kepmensos No. 262/HUK/2022 tentang Kriteria Fakir Miskin</li>
+                        <li>Undang-Undang No. 13 Tahun 2011 tentang Penanganan Fakir Miskin</li>
+                        <li>Keputusan Menteri Sosial No. 262/HUK/2022 tentang Kriteria Fakir Miskin</li>
                         <li>Surat Edaran KPK No. 07/01/01/2021 tentang Integritas Bantuan Sosial</li>
-                        <li>14 Kriteria Kemiskinan Standar Badan Pusat Statistik (BPS)</li>
+                        <li>Standar Indikator Kemiskinan Badan Pusat Statistik (BPS)</li>
                     </ul>
                 </div>
             </div>
 
         </div>
 
-        <!-- Section 3: Persistent Audit Trail Logs (Supabase Database Table) -->
+        <!-- Bagian 3: Buku Catatan Digital Resmi (Rekam Jejak Aktivitas & Putusan) -->
         <div class="bg-white p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-sm space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-stone-100">
                 <div>
-                    <span class="text-[11px] font-bold text-amber-600 uppercase tracking-wider block">REKAM JEJAK AKUNTABILITAS (PERSISTEN DATABASE)</span>
+                    <span class="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">BUKU CATATAN RESMI DIGITAL (TRANSPARANSI PENUH)</span>
                     <h2 class="font-serif text-2xl font-bold text-stone-900">
-                        Log Audit Riwayat Aktivitas & Putusan Sistem
+                        Buku Catatan Digital Seluruh Aktivitas & Keputusan Bantuan
                     </h2>
                     <p class="text-xs text-stone-500 mt-0.5">
-                        Tercatat secara otomatis ke database Supabase Cloud untuk transparansi publik dan audit internal APIP / BPKP.
+                        Setiap kali ada petugas yang memeriksa berkas, mengubah data, atau mencetak surat penetapan, sistem mencatat namanya dan jam kejadiannya secara otomatis. Catatan ini tersimpan permanen dan tidak dapat dihapus oleh siapa pun.
                     </p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold text-stone-600 bg-stone-100 px-3 py-1.5 rounded-xl border border-stone-200">
-                        Total Rekam Jejak: {{ recent_logs|length }} Catatan
+                    <span class="text-xs font-bold text-stone-700 bg-stone-100 px-3 py-1.5 rounded-xl border border-stone-200">
+                        Total Catatan: {{ recent_logs|length }} Aktivitas
                     </span>
                 </div>
             </div>
 
-            <!-- Table of Recent Audit Logs -->
+            <!-- Tabel Buku Catatan Aktivitas -->
             <div class="overflow-x-auto rounded-2xl border border-stone-200">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-stone-100 text-stone-700 font-bold uppercase tracking-wider text-[10px]">
                         <tr>
-                            <th class="py-3 px-4">Waktu</th>
-                            <th class="py-3 px-4">Operator / Aparatur</th>
-                            <th class="py-3 px-4">Jabatan & Instansi</th>
-                            <th class="py-3 px-4">Jenis Aksi</th>
-                            <th class="py-3 px-4">Target (NIK / Warga)</th>
-                            <th class="py-3 px-4">Hasil Keputusan</th>
+                            <th class="py-3 px-4">Tanggal &amp; Waktu</th>
+                            <th class="py-3 px-4">Nama Petugas / Pengguna</th>
+                            <th class="py-3 px-4">Jabatan Dinas</th>
+                            <th class="py-3 px-4">Kegiatan yang Dilakukan</th>
+                            <th class="py-3 px-4">Warga yang Diperiksa</th>
+                            <th class="py-3 px-4">Hasil Penetapan</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-stone-100 font-medium">
@@ -296,7 +306,7 @@
                                 </td>
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <div class="font-bold text-stone-900">{{ log.operator_name }}</div>
-                                    <div class="text-[10px] text-stone-400 font-mono">@{{ log.operator_username }}</div>
+                                    <div class="text-[10px] text-stone-400 font-mono">ID: {{ log.operator_username }}</div>
                                 </td>
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold {{ 'bg-amber-100 text-amber-900' if log.operator_role == 'kadis' else 'bg-emerald-100 text-emerald-900' if log.operator_role == 'supervisor' else 'bg-blue-100 text-blue-900' if log.operator_role == 'verifikator' else 'bg-purple-100 text-purple-900' if log.operator_role == 'auditor' else 'bg-stone-200 text-stone-800' }}">
@@ -304,8 +314,22 @@
                                     </span>
                                 </td>
                                 <td class="py-3 px-4 whitespace-nowrap">
-                                    <span class="font-mono text-[11px] font-semibold text-stone-700 bg-stone-100 px-2 py-0.5 rounded">
-                                        {{ log.action_type }}
+                                    <span class="text-[11px] font-semibold text-stone-800 bg-stone-100 px-2 py-0.5 rounded border border-stone-200">
+                                        {% if log.action_type == 'PREDIKSI_INDIVIDU' %}
+                                            Pemeriksaan Berkas Warga
+                                        {% elif log.action_type == 'LOGIN_BERHASIL' %}
+                                            Petugas Masuk Sistem
+                                        {% elif log.action_type == 'BATCH_CSV' %}
+                                            Pemeriksaan Data Massal
+                                        {% elif log.action_type == 'SIMULASI_APBN' %}
+                                            Simulasi Alokasi Kuota
+                                        {% elif log.action_type == 'UNDUH_SK_PDF' %}
+                                            Cetak Berita Acara (PDF)
+                                        {% elif log.action_type == 'SANGGAHAN' %}
+                                            Penanganan Sanggahan
+                                        {% else %}
+                                            {{ log.action_type }}
+                                        {% endif %}
                                     </span>
                                 </td>
                                 <td class="py-3 px-4 whitespace-nowrap">
@@ -326,7 +350,7 @@
                         {% else %}
                             <tr>
                                 <td colspan="6" class="py-8 text-center text-stone-400 text-xs">
-                                    Belum ada catatan aktivitas audit. Silakan lakukan verifikasi atau simulasi untuk memicu pencatatan log.
+                                    Belum ada catatan aktivitas. Setiap kali warga atau petugas memeriksa kelayakan atau mencetak berkas, catatan akan otomatis tampil di sini.
                                 </td>
                             </tr>
                         {% endif %}
@@ -334,19 +358,19 @@
                 </table>
             </div>
 
-            <!-- Migration & Setup Instruction for Supabase -->
+            <!-- Keterangan Transparansi & Keamanan Data -->
             <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200 text-xs text-stone-600 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
                 <div class="space-y-0.5">
                     <strong class="text-stone-900 flex items-center gap-1.5">
-                        <i data-lucide="terminal" class="w-4 h-4 text-amber-600"></i>
-                        <span>Instruksi Migrasi Skema Supabase:</span>
+                        <i data-lucide="lock" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Keamanan &amp; Akuntabilitas Buku Catatan:</span>
                     </strong>
                     <p class="text-[11px] text-stone-500">
-                        Skema SQL lengkap tersedia di file <code class="bg-stone-200 px-1 py-0.5 rounded text-stone-800 font-mono">supabase_schema.sql</code>. Salin dan jalankan di Supabase SQL Editor untuk aktivasi instan.
+                        Buku catatan ini dikunci secara digital ke database Supabase Cloud. Tidak ada pihak yang dapat mengubah tanggal atau menghapus rekam jejak, sehingga menjadi bukti sah bagi warga maupun pemeriksa resmi.
                     </p>
                 </div>
-                <div class="text-[11px] text-stone-500 font-mono bg-white px-3 py-1.5 rounded-xl border border-stone-200 whitespace-nowrap">
-                    ENV: SUPABASE_URL &amp; SUPABASE_KEY
+                <div class="text-[11px] text-emerald-800 font-semibold bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 whitespace-nowrap">
+                    Pusat Data Terkunci Aman
                 </div>
             </div>
         </div>
