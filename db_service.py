@@ -55,6 +55,18 @@ OFFICIAL_USERS_SEED = [
         'kewenangan': 'Input Hasil Survei Lapangan Faktual, Pemeriksaan NIK Mandiri, Penerbitan Draf SK'
     },
     {
+        'username': 'desa',
+        'password_hash': 'desa123',
+        'nama_lengkap': 'Surya Pratama, S.AP',
+        'nip': '19881120 201201 1 005',
+        'jabatan': 'Perangkat Desa / Kasi Kesejahteraan',
+        'role': 'desa',
+        'instansi': 'Pemerintah Desa / Kelurahan Setempat',
+        'avatar_color': '#0D9488',
+        'badge_color': 'teal',
+        'kewenangan': 'Pemeriksaan Awal Pemohon Warga Desa, Fasilitasi Musyawarah Desa (Musdes), Verifikasi Administrasi RT/RW'
+    },
+    {
         'username': 'auditor',
         'password_hash': 'audit123',
         'nama_lengkap': 'Bambang Sutrisno, Ak., CA',

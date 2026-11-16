@@ -65,6 +65,7 @@ VALUES
     ('kadis', 'kadis123', 'Dr. Ir. H. Ahmad Fauzi, M.Si', '19720815 199803 1 002', 'Kepala Dinas Sosial', 'kadis', 'Dinas Sosial Provinsi / Kementerian Sosial RI', '#D97706'),
     ('supervisor', 'super123', 'Dra. Hj. Nurul Hidayati, M.M', '19810412 200604 2 005', 'Kasi Penanganan Fakir Miskin & Jamsos', 'supervisor', 'Bidang Perlindungan & Jaminan Sosial', '#059669'),
     ('verifikator', 'petugas123', 'Drs. Hendro Wibowo, M.Si', '19850412 201001 1 003', 'Petugas Verifikator Lapangan DTKS', 'verifikator', 'Seksi Data & Informasi Kesejahteraan Sosial', '#2563EB'),
+    ('desa', 'desa123', 'Surya Pratama, S.AP', '19881120 201201 1 005', 'Perangkat Desa / Kasi Kesejahteraan', 'desa', 'Pemerintah Desa / Kelurahan Setempat', '#0D9488'),
     ('auditor', 'audit123', 'Bambang Sutrisno, Ak., CA', '19790610 200312 1 004', 'Auditor Pengawasan Bansos (Inspektorat)', 'auditor', 'Inspektorat Jenderal Bidang Akuntabilitas', '#7C3AED'),
     ('admin', 'admin123', 'Faqih Kurniawan, S.Kom', '19920311 201802 1 001', 'Administrator Pusat Data GovTech', 'admin', 'Pusdatin Kesejahteraan Sosial', '#0F172A')
 ON CONFLICT (username) DO NOTHING;

@@ -36,6 +36,12 @@ class FlaskAppTestCase(unittest.TestCase):
         res_home_auth = self.app.get('/')
         self.assertIn(b'Mode Petugas Dinas Sosial Aktif', res_home_auth.data)
         self.assertIn(b'id="formVerifikasi"', res_home_auth.data)
+
+        # 5. Also verify Perangkat Desa quick login unlocks the portal
+        self.login_officer('desa')
+        res_desa = self.app.get('/')
+        self.assertIn(b'Perangkat Desa', res_desa.data)
+        self.assertIn(b'id="formVerifikasi"', res_desa.data)
         print(" [PASS] Strict RBAC: Unauthenticated public self-service check is completely blocked.")
 
     def test_homepage(self):
