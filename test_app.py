@@ -28,7 +28,7 @@ class FlaskAppTestCase(unittest.TestCase):
         # 3. Homepage shows locked gate when unauthenticated
         res_home = self.app.get('/')
         self.assertIn(b'Khusus Aparatur', res_home.data)
-        self.assertIn(b'Pemeriksaan Kelayakan Hanya Dapat Dilaksanakan oleh Petugas Dinas Sosial', res_home.data)
+        self.assertIn(b'Pemeriksaan Kelayakan Hanya Dapat Dilaksanakan oleh Perangkat Desa atau Petugas Dinas Sosial', res_home.data)
         self.assertNotIn(b'id="formVerifikasi"', res_home.data)
 
         # 4. Once logged in as officer, form is fully unlocked

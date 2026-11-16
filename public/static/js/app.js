@@ -183,7 +183,7 @@ async function submitVerification(event) {
         
         if (response.status === 403) {
             const errJson = await response.json().catch(() => ({}));
-            alert(errJson.message || 'Akses Ditolak: Pemeriksaan kelayakan hanya dapat dilaksanakan oleh aparatur/petugas dinas sosial yang telah masuk akun resmi.');
+            alert(errJson.message || 'Akses Ditolak: Pemeriksaan kelayakan hanya dapat dilaksanakan oleh perangkat desa atau petugas dinas sosial yang telah masuk akun resmi.');
             window.location.href = '/login';
             return;
         }

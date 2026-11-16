@@ -249,7 +249,7 @@ def api_predict():
     if not is_logged_in():
         return jsonify({
             'status': 'error',
-            'message': 'Akses ditolak: Pengecekan kelayakan bantuan sosial hanya dapat dilaksanakan oleh aparatur/petugas dinas sosial yang telah masuk akun resmi.'
+            'message': 'Akses ditolak: Pengecekan kelayakan bantuan sosial hanya dapat dilaksanakan oleh perangkat desa atau petugas dinas sosial yang telah masuk akun resmi.'
         }), 403
 
     try:
