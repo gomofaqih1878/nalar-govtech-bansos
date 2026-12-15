@@ -820,6 +820,10 @@ def api_quick_search_nik():
     sample = df.sample(1).iloc[0].to_dict()
     return jsonify({'found': False, 'sample': sample})
 
+@app.route('/favicon.ico')
+def favicon():
+    return redirect(url_for('static', filename='favicon.svg'), code=301)
+
 @app.route('/health')
 def health():
     return jsonify({'status': 'ok'}), 200
