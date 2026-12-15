@@ -1,0 +1,39 @@
+{# Makro komponen NALAR. Lihat DESIGN.md bagian 5. #}
+
+{% macro icon(name, cls='') -%}
+<svg class="ikon {{ cls }}" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{# kind: layak | tolak | cek #}
+{% macro status_badge(kind, text) -%}
+{% set ik = {'layak': 'circle-check', 'tolak': 'circle-x', 'cek': 'triangle-alert'}[kind] %}
+<span class="status status-{{ kind }}">{{ icon(ik, 'ikon-sm') }}<span>{{ text }}</span></span>
+{%- endmacro %}
+
+{% macro status_from_db(status) -%}
+{% if status == 'LAYAK' %}{{ status_badge('layak', 'Layak') }}{% else %}{{ status_badge('tolak', 'Tidak layak') }}{% endif %}
+{%- endmacro %}
+
+{# kind: data | aturan | sistem #}
+{% macro tag(kind) -%}
+{% set m = {'data': ('database', 'Data'), 'aturan': ('scale', 'Aturan'), 'sistem': ('cpu', 'Kesimpulan sistem')}[kind] %}
+<span class="tag tag-{{ kind }}">{{ icon(m[0], 'ikon-sm') }}{{ m[1] }}</span>
+{%- endmacro %}
+
+{# hasil kriteria: ya | tidak | plus | minus | netral | info #}
+{% macro hasil_kriteria(h, teks) -%}
+{% set m = {
+  'ya': ('circle-check', 'text-layak'), 'tidak': ('circle-x', 'text-tolak'),
+  'plus': ('arrow-up', 'text-layak'), 'minus': ('arrow-down', 'text-tolak'),
+  'netral': ('circle-dashed', 'text-muted'), 'info': ('info', 'text-muted')
+}[h] %}
+<span class="inline-flex items-center gap-1.5 font-semibold {{ m[1] }}">{{ icon(m[0]) }}<span>{{ teks }}</span></span>
+{%- endmacro %}
+
+{% macro field_error(errors, name) -%}
+{% if errors and errors.get(name) %}
+<p class="error-text" id="{{ name }}-error">{{ icon('circle-x', 'ikon-sm mt-0.5') }}<span>{{ errors[name] }}</span></p>
+{% endif %}
+{%- endmacro %}
+
+{% macro nik(value) -%}<span class="font-mono num">{{ value }}</span>{%- endmacro %}

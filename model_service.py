@@ -474,7 +474,7 @@ class BansosModelEngine:
         # 8. Berita Acara Pertimbangan Resmi (Bahasa Administrasi Bersih)
         if is_asn:
             scientific_justification = (
-                f"BERITA ACARA VERIFIKASI RESMI:\n"
+                f"BERITA ACARA PEMERIKSAAN (PURWARUPA):\n"
                 f"Pada tanggal {datetime.now().strftime('%d %B %Y')}, telah dilakukan verifikasi berkas NIK {nik} atas nama {nama}. "
                 f"Berdasarkan peninjauan administratif, kepala keluarga berstatus pekerjaan '{pekerjaan}'. "
                 f"Ditetapkan: 'TIDAK LAYAK (DISKUALIFIKASI MUTLAK REGULASI)'. "
@@ -484,7 +484,7 @@ class BansosModelEngine:
         else:
             status_label = "LAYAK MENERIMA BANTUAN SOSIAL" if pred == 1 else "TIDAK LAYAK (DITOLAK)"
             scientific_justification = (
-                f"BERITA ACARA VERIFIKASI RESMI:\n"
+                f"BERITA ACARA PEMERIKSAAN (PURWARUPA):\n"
                 f"Pada tanggal {datetime.now().strftime('%d %B %Y')}, telah dilakukan verifikasi berkas NIK {nik} atas nama {nama}. "
                 f"Berdasarkan peninjauan terhadap 5 kriteria dasar (penghasilan per kapita Rp {int(per_capita):,}, tanggungan {tang} jiwa, "
                 f"kondisi rumah '{rumah}', daya listrik {listrik} VA, dan pekerjaan '{pekerjaan}'), keluarga ditetapkan: '{status_label}'. "
@@ -853,9 +853,9 @@ class BansosModelEngine:
         
         if is_official:
             pdf.set_font("Arial", size=13, style='B')
-            pdf.cell(190, 7, txt="PEMERINTAH REPUBLIK INDONESIA", ln=True, align='C')
+            pdf.cell(190, 7, txt="NALAR - PURWARUPA PENELITIAN", ln=True, align='C')
             pdf.set_font("Arial", size=11, style='B')
-            pdf.cell(190, 6, txt="DINAS SOSIAL DAERAH / KEMENTERIAN SOSIAL RI", ln=True, align='C')
+            pdf.cell(190, 6, txt="Bukan dokumen resmi pemerintah", ln=True, align='C')
             pdf.set_font("Arial", size=9)
             pdf.cell(190, 5, txt="Sistem Pengambilan Keputusan Bantuan Sosial Terintegrasi (NALAR)", ln=True, align='C')
             pdf.line(10, 30, 200, 30)
@@ -868,10 +868,10 @@ class BansosModelEngine:
             
             pdf.ln(5)
             pdf.set_font("Arial", size=12, style='B')
-            pdf.cell(190, 7, txt="BERITA ACARA & SURAT KEPUTUSAN PENETAPAN KELAYAKAN BANSOS", ln=True, align='C')
+            pdf.cell(190, 7, txt="LEMBAR HASIL PEMERIKSAAN KELAYAKAN BANSOS", ln=True, align='C')
             pdf.set_font("Arial", size=8)
             prefix_nik = nik_clean[:6] if len(nik_clean) >= 6 else (nik_clean + "000000")[:6]
-            pdf.cell(190, 5, txt=f"Nomor SK Resmi: DINSOS/SK-BANSOS/{datetime.now().strftime('%Y%m')}/{prefix_nik}-{random.randint(1000, 9999)}", ln=True, align='C')
+            pdf.cell(190, 5, txt=f"Nomor dokumen: NALAR/{datetime.now().strftime('%Y%m')}/{prefix_nik}-{random.randint(1000, 9999)}", ln=True, align='C')
         else:
             pdf.set_font("Arial", size=12, style='B')
             pdf.cell(190, 7, txt="PORTAL SIMULASI MANDIRI BANTUAN SOSIAL (NALAR)", ln=True, align='C')
@@ -964,9 +964,9 @@ class BansosModelEngine:
         pdf.set_font("Arial", size=8.5)
         if is_official:
             pdf.cell(110, 4, txt="", ln=False)
-            pdf.cell(80, 4, txt="Mengesahkan Secara Resmi,", ln=True, align='C')
+            pdf.cell(80, 4, txt="Diperiksa oleh,", ln=True, align='C')
             pdf.cell(110, 4, txt="", ln=False)
-            pdf.cell(80, 4, txt="Verifikator Resmi Dinas Sosial", ln=True, align='C')
+            pdf.cell(80, 4, txt="Petugas pemeriksa", ln=True, align='C')
             pdf.ln(12)
             pdf.set_font("Arial", size=8.5, style='B')
             pdf.cell(110, 4, txt="", ln=False)
@@ -975,7 +975,7 @@ class BansosModelEngine:
             pdf.cell(110, 3.5, txt="", ln=False)
             pdf.cell(80, 3.5, txt=f"NIP. {op_nip_clean}", ln=True, align='C')
             pdf.cell(110, 3.5, txt="", ln=False)
-            pdf.cell(80, 3.5, txt="Status: SK RESMI BERKEKUATAN HUKUM", ln=True, align='C')
+            pdf.cell(80, 3.5, txt="Status: draf purwarupa, bukan SK", ln=True, align='C')
         else:
             pdf.cell(110, 4, txt="", ln=False)
             pdf.cell(80, 4, txt="Dicetak Secara Mandiri Oleh:", ln=True, align='C')

@@ -1,188 +1,115 @@
 {% extends "base.html" %}
-
-{% block title %}Pemrosesan Massal (Batch CSV) | NALAR{% endblock %}
+{% from 'partials/ui.html' import icon %}
+{% block title %}Unggah data massal{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-    
-    <!-- Header Sederhana -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-stone-200">
-        <div class="space-y-2">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-xs font-semibold text-sky-800">
-                <i data-lucide="database" class="w-3.5 h-3.5 text-sky-600"></i>
-                <span>Evaluasi Data Kolektif / Tingkat Wilayah</span>
-            </div>
-            <h1 class="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-stone-900">
-                Pemrosesan Rekap Massal (CSV)
-            </h1>
-            <p class="text-stone-600 text-sm max-w-2xl leading-relaxed">
-                Unggah file CSV berisi data warga (desa/kecamatan) untuk dinilai kelayakannya oleh kecerdasan buatan secara serentak dalam hitungan detik.
-            </p>
+<div class="wrap space-y-6 py-6 sm:py-8">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="max-w-prose space-y-1">
+            <h1>Unggah data massal</h1>
+            <p class="text-ink-2">Nilai banyak keluarga sekaligus dari satu berkas CSV, misalnya rekap satu desa. Hasilnya bisa diunduh kembali dan dipakai di simulasi kuota.</p>
         </div>
-
-        <div>
-            <a href="{{ url_for('api_download_template') }}" class="px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-black text-white text-xs font-bold transition flex items-center gap-2 shadow-sm">
-                <i data-lucide="download" class="w-4 h-4 text-amber-400"></i>
-                <span>Unduh Template CSV</span>
-            </a>
-        </div>
+        <a href="{{ url_for('api_download_template') }}" class="btn btn-secondary">{{ icon('download') }}Unduh templat CSV</a>
     </div>
 
-    <!-- Status Peran Petugas vs Publik -->
-    {% if is_logged_in %}
-        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span><strong>Akses Otoritas Penuh:</strong> Anda masuk sebagai <strong>{{ operator_name }} (NIP: {{ operator_nip }})</strong>. Anda berhak memproses dan mengekspor Berita Acara Rekapitulasi Wilayah.</span>
-            </div>
-            <a href="{{ url_for('logout') }}" class="text-[11px] underline text-stone-600 hover:text-stone-900">Keluar Petugas</a>
-        </div>
-    {% else %}
-        <div class="p-3.5 rounded-2xl bg-stone-100 border border-stone-200 text-xs text-stone-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <i data-lucide="info" class="w-4 h-4 text-stone-500 flex-shrink-0"></i>
-                <span><strong>Mode Pratinjau Publik:</strong> Pemrosesan data massal melibatkan privasi NIK warga. Pengesahan rekap resmi ber-NIP membutuhkan login Petugas.</span>
-            </div>
-            <a href="{{ url_for('login') }}?next={{ request.path }}" class="text-xs font-bold text-amber-700 hover:text-amber-800 underline">Masuk Akun Petugas</a>
-        </div>
+    {% if not is_logged_in %}
+    <div class="notice notice-info">{{ icon('info', 'mt-0.5 text-muted') }}<p>Anda belum masuk. Hasil unggahan tidak tercatat atas nama petugas. <a href="{{ url_for('login', next=request.path) }}">Masuk petugas</a></p></div>
     {% endif %}
 
-    <!-- Upload Drag & Drop Area Bersih -->
-    <div class="bg-white p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-sm space-y-6">
-        
-        <input type="file" id="batchFileInput" accept=".csv" class="hidden">
-        
-        <div id="batchDropArea" class="border-2 border-dashed border-stone-300 rounded-2xl p-8 sm:p-12 text-center cursor-pointer hover:border-amber-500 hover:bg-amber-50/20 transition-all space-y-3">
-            <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600">
-                <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        <section aria-labelledby="judul-unggah" class="space-y-3">
+            <h2 id="judul-unggah" class="sr-only">Pilih berkas</h2>
+            <div id="batchDropArea" class="flex flex-col items-center gap-3 rounded-md border-2 border-dashed border-line-strong bg-surface p-8 text-center focus-within:border-primary">
+                <span class="text-muted">{{ icon('upload', '!h-8 !w-8') }}</span>
+                <p class="text-lg font-semibold">Tarik berkas CSV ke sini</p>
+                <p class="text-ink-2">atau</p>
+                <label for="batchFileInput" class="btn btn-primary">{{ icon('file-spreadsheet') }}Pilih berkas dari perangkat</label>
+                <input type="file" id="batchFileInput" accept=".csv,text/csv" class="sr-only">
+                <p class="meta">Hanya .csv. Baris pertama harus berisi nama kolom.</p>
             </div>
+
+            <div id="batchError" class="notice notice-tolak" role="alert" tabindex="-1" hidden>{{ icon('circle-x', 'mt-0.5 text-tolak') }}<p id="batchErrorText"></p></div>
+
+            <div id="batchLoading" class="panel panel-pad space-y-3" role="status" hidden>
+                <p class="font-semibold">Memproses <span id="batchFileName"></span>…</p>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    {% for _ in range(5) %}<div class="skeleton h-16"></div>{% endfor %}
+                </div>
+                <div class="skeleton h-40"></div>
+            </div>
+        </section>
+
+        <aside aria-labelledby="judul-kolom" class="panel panel-pad space-y-3">
+            <h2 id="judul-kolom" class="text-lg">Kolom yang dibutuhkan</h2>
+            <table class="w-full text-sm">
+                <caption class="sr-only">Nama kolom CSV dan isinya</caption>
+                <tbody class="divide-y divide-line">
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-ink">NIK_Keluarga</th><td class="py-1.5 text-ink-2">16 angka</td></tr>
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-ink">Pekerjaan_Kepala_Keluarga</th><td class="py-1.5 text-ink-2">Sesuai pilihan formulir</td></tr>
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-ink">Pendapatan_Bln_Rp</th><td class="py-1.5 text-ink-2">Angka, rupiah</td></tr>
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-ink">Jml_Tanggungan</th><td class="py-1.5 text-ink-2">Angka</td></tr>
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-ink">Kondisi_Rumah</th><td class="py-1.5 text-ink-2">Sesuai pilihan formulir</td></tr>
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-ink">Daya_Listrik_VA</th><td class="py-1.5 text-ink-2">450 sampai 3500</td></tr>
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-muted">Desil_DTSEN</th><td class="py-1.5 text-muted">Tidak wajib</td></tr>
+                    <tr><th scope="row" class="py-1.5 pr-2 text-left font-mono font-normal text-muted">Status_Sanggahan</th><td class="py-1.5 text-muted">Tidak wajib</td></tr>
+                </tbody>
+            </table>
+            <p class="meta">Pekerjaan atau kondisi rumah yang tidak dikenal akan diganti nilai terdekat (Wiraswasta Kecil, Semi Permanen). Periksa kembali barisnya.</p>
+        </aside>
+    </div>
+
+    <section id="batchResult" aria-labelledby="judul-hasil-massal" class="space-y-4" tabindex="-1" hidden>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <h3 class="font-serif text-lg font-bold text-stone-800">
-                    Klik atau Tarik File CSV ke Area Ini
-                </h3>
-                <p class="text-xs text-stone-500 mt-1 max-w-lg mx-auto">
-                    Format kolom standar: <code class="font-mono bg-stone-100 px-1 py-0.5 rounded text-stone-700">NIK_Keluarga, Pekerjaan_Kepala_Keluarga, Pendapatan_Bln_Rp, Jml_Tanggungan, Kondisi_Rumah, Daya_Listrik_VA</code>
-                </p>
+                <h2 id="judul-hasil-massal">Hasil penilaian</h2>
+                <p class="meta">Berkas: <span id="bName"></span></p>
             </div>
-            <button type="button" class="px-4 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs pointer-events-none shadow-sm">
-                Pilih Berkas CSV dari Komputer
-            </button>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ url_for('api_export_batch') }}" class="btn btn-secondary">{{ icon('download') }}Unduh hasil lengkap (CSV)</a>
+                <a href="{{ url_for('simulasi') }}" class="btn btn-primary">{{ icon('sliders-horizontal') }}Lanjut ke simulasi kuota</a>
+            </div>
         </div>
 
-        <!-- Loading State -->
-        <div id="batchLoadingState" class="hidden text-center py-8 space-y-2">
-            <div class="inline-block animate-spin rounded-full h-8 w-8 border-3 border-amber-500 border-t-transparent"></div>
-            <div class="font-serif text-base font-bold text-stone-800">AI Sedang Mengevaluasi Data Warga...</div>
-            <p class="text-xs text-stone-500">Mengkalkulasi probabilitas kelayakan dan skor kemiskinan.</p>
+        <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-5">
+            <div class="bg-surface p-4"><dt class="meta">Total keluarga</dt><dd id="bTotal" class="num text-2xl font-bold">0</dd></div>
+            <div class="bg-surface p-4"><dt class="meta flex items-center gap-1">{{ icon('circle-check', 'ikon-sm text-layak') }}Layak</dt><dd id="bLayak" class="num text-2xl font-bold">0</dd></div>
+            <div class="bg-surface p-4"><dt class="meta flex items-center gap-1">{{ icon('circle-x', 'ikon-sm text-tolak') }}Tidak layak</dt><dd id="bTolak" class="num text-2xl font-bold">0</dd></div>
+            <div class="bg-surface p-4"><dt class="meta">Persentase layak</dt><dd id="bPersen" class="num text-2xl font-bold">0%</dd></div>
+            <div class="col-span-2 bg-surface p-4 sm:col-span-1"><dt class="meta flex items-center gap-1">{{ icon('triangle-alert', 'ikon-sm text-cek') }}Perlu dicek (selisih DTSEN)</dt><dd id="bAnomali" class="num text-2xl font-bold">0</dd></div>
+        </dl>
+
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div class="field max-w-xs">
+                <label class="label" for="batchFilter">Tampilkan</label>
+                <select class="select" id="batchFilter">
+                    <option value="">Semua baris</option>
+                    <option value="LAYAK">Layak saja</option>
+                    <option value="TIDAK LAYAK">Tidak layak saja</option>
+                    <option value="cek">Perlu dicek saja</option>
+                </select>
+            </div>
+            <p class="meta">Menampilkan <span id="bShown" class="num">0</span> baris teratas, diurutkan dari skor tertinggi. Unduh CSV untuk semua baris.</p>
         </div>
 
-    </div>
-
-    <!-- Hasil Pemrosesan Batch -->
-    <div id="batchResultState" class="hidden space-y-6">
-        
-        <!-- Kartu Ringkasan Metrik -->
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            
-            <div class="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-1">
-                <div class="text-xs font-bold text-stone-500 uppercase tracking-wider">Total Rekor Data</div>
-                <div id="bTotalRows" class="font-serif text-2xl sm:text-3xl font-bold text-stone-900">0</div>
-                <div class="text-[11px] text-stone-400">Warga terverifikasi</div>
-            </div>
-
-            <div class="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-1">
-                <div class="text-xs font-bold text-emerald-600 uppercase tracking-wider">Disetujui Layak</div>
-                <div id="bLayakCount" class="font-serif text-2xl sm:text-3xl font-bold text-emerald-700">0</div>
-                <div class="text-[11px] text-emerald-600/80">Keluarga prasejahtera</div>
-            </div>
-
-            <div class="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-1">
-                <div class="text-xs font-bold text-rose-600 uppercase tracking-wider">Tidak Memenuhi Syarat</div>
-                <div id="bTidakLayakCount" class="font-serif text-2xl sm:text-3xl font-bold text-rose-700">0</div>
-                <div class="text-[11px] text-rose-600/80">Keluarga mampu / ASN</div>
-            </div>
-
-            <div class="p-5 rounded-2xl bg-white border border-stone-200 shadow-sm space-y-1">
-                <div class="text-xs font-bold text-amber-600 uppercase tracking-wider">Rasio Kelayakan</div>
-                <div id="bLayakPercentage" class="font-serif text-2xl sm:text-3xl font-bold text-amber-700">0%</div>
-                <div class="text-[11px] text-amber-600/80">Persentase kelulusan</div>
-            </div>
-
-            <div class="p-5 rounded-2xl bg-purple-50/70 border border-purple-200 shadow-sm space-y-1 col-span-2 lg:col-span-1">
-                <div class="text-xs font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1">
-                    <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-purple-600"></i>
-                    Anomali DTSEN
-                </div>
-                <div id="bAnomalyCount" class="font-serif text-2xl sm:text-3xl font-bold text-purple-900">0</div>
-                <div class="text-[11px] text-purple-700">Exclusion Error / Sanggahan</div>
-            </div>
-
+        <div class="table-wrap max-h-[70vh]">
+            <table class="table" data-sortable>
+                <caption class="sr-only">Hasil penilaian per keluarga. Tombol di judul kolom untuk mengurutkan.</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="r" aria-sort="ascending"><button type="button" class="sort-btn">Urutan {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col">NIK</th>
+                        <th scope="col">Pekerjaan</th>
+                        <th scope="col" class="r"><button type="button" class="sort-btn">Penghasilan {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col" class="r"><button type="button" class="sort-btn">Tanggungan {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col"><button type="button" class="sort-btn">Status {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col" class="r"><button type="button" class="sort-btn">Skor {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col">Catatan DTSEN</th>
+                    </tr>
+                </thead>
+                <tbody id="batchTableBody"></tbody>
+            </table>
         </div>
-
-        <!-- Tombol Lanjut ke Simulasi Kuota Secara Mulus (Tanpa Input Ulang) -->
-        <div class="p-5 rounded-3xl bg-amber-50/90 border-2 border-amber-300 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <i data-lucide="sliders" class="w-5 h-5"></i>
-                </div>
-                <div>
-                    <h4 class="font-serif text-sm font-bold text-amber-950">
-                        Data Warga Otomatis Terhubung ke Simulasi Kuota!
-                    </h4>
-                    <p class="text-xs text-amber-900/80">
-                        Tidak perlu input 2 kali. Anda bisa langsung menguji batas kuota penerima dan pagu anggaran daerah untuk data warga ini.
-                    </p>
-                </div>
-            </div>
-            <a href="{{ url_for('simulasi') }}" class="px-5 py-3 rounded-2xl bg-stone-900 hover:bg-black text-amber-400 font-bold text-xs shadow-md transition flex items-center gap-2 whitespace-nowrap">
-                <span>Lanjutkan ke Simulasi Kuota Wilayah Ini</span>
-                <i data-lucide="arrow-right" class="w-4 h-4"></i>
-            </a>
-        </div>
-
-        <!-- Tabel Pratinjau & Tombol Download CSV -->
-        <div class="bg-white rounded-3xl border border-stone-200 shadow-sm overflow-hidden p-6 sm:p-8 space-y-4">
-            
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-100 pb-4">
-                <div>
-                    <h3 class="font-serif text-lg sm:text-xl font-bold text-stone-900 flex items-center gap-2">
-                        <i data-lucide="list-ordered" class="w-5 h-5 text-amber-600"></i>
-                        <span>Perankingan Kelayakan & Audit Anomali DTSEN (Top 50)</span>
-                    </h3>
-                    <p class="text-xs text-stone-500 mt-0.5">
-                        Warga diurutkan dari skor kemiskinan tertinggi (#1) ke terendah. Kasus anomali Desil 10 yang terbukti miskin ditandai secara otomatis.
-                    </p>
-                </div>
-
-                <a href="{{ url_for('api_export_batch') }}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 self-start sm:self-auto shadow-sm">
-                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                    <span>Ekspor Hasil Lengkap (.CSV)</span>
-                </a>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold text-stone-600 uppercase tracking-wider">
-                            <th class="px-3.5 py-3">Ranking</th>
-                            <th class="px-3.5 py-3">NIK Keluarga</th>
-                            <th class="px-3.5 py-3">Pekerjaan</th>
-                            <th class="px-3.5 py-3">Penghasilan</th>
-                            <th class="px-3.5 py-3">Tanggungan</th>
-                            <th class="px-3.5 py-3">Keputusan</th>
-                            <th class="px-3.5 py-3">Skor AI</th>
-                            <th class="px-3.5 py-3">Status Audit DTSEN & Sanggahan</th>
-                        </tr>
-                    </thead>
-                    <tbody id="batchTableBody" class="divide-y divide-stone-100 text-xs">
-                        <!-- Diisi via JavaScript -->
-                    </tbody>
-                </table>
-            </div>
-
-        </div>
-
-    </div>
-
+        <p class="meta">Skor adalah peluang layak menurut model (0 sampai 1). Status setiap keluarga dijelaskan lengkap bila diperiksa satu per satu lewat “Periksa baru”.</p>
+    </section>
 </div>
 {% endblock %}

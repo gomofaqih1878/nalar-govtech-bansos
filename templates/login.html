@@ -1,142 +1,47 @@
 {% extends "base.html" %}
-
-{% block title %}Masuk Portal Aparatur & Pembagian Jabatan | NALAR{% endblock %}
+{% from 'partials/ui.html' import icon %}
+{% block title %}Masuk petugas{% endblock %}
 
 {% block content %}
-<div class="py-12 sm:py-20 bg-warm-50 flex items-center justify-center min-h-[85vh]">
-    <div class="max-w-4xl w-full mx-4 space-y-6">
-        
-        <!-- Header Banner -->
-        <div class="text-center space-y-2">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">
-                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-600"></i>
-                <span>Portal Otorisasi & Akuntabilitas Multi-Jabatan</span>
+<div class="wrap py-8 sm:py-12">
+    <div class="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[24rem_minmax(0,1fr)]">
+        <section aria-labelledby="judul-masuk" class="space-y-4">
+            <h1 id="judul-masuk">Masuk petugas</h1>
+            <p class="text-ink-2">Untuk perangkat desa/kelurahan dan petugas dinas sosial. Setiap aktivitas tercatat atas nama akun Anda.</p>
+            <form action="{{ url_for('login', next=request.args.get('next')) }}" method="POST" class="panel panel-pad space-y-4">
+                <div class="field">
+                    <label class="label" for="username">Nama pengguna</label>
+                    <input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" required>
+                </div>
+                <div class="field">
+                    <label class="label" for="password">Kata sandi</label>
+                    <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-full">{{ icon('log-in') }}Masuk</button>
+            </form>
+        </section>
+
+        <section aria-labelledby="judul-demo" class="space-y-3">
+            <h2 id="judul-demo" class="text-xl">Akun demo untuk penguji</h2>
+            <p class="text-ink-2">Purwarupa ini memakai akun contoh. Pilih “Masuk” untuk langsung mencoba peran tersebut tanpa mengetik sandi.</p>
+            <div class="table-wrap">
+                <table class="table">
+                    <caption class="sr-only">Daftar akun demo per jabatan</caption>
+                    <thead><tr><th scope="col">Jabatan</th><th scope="col" class="hidden sm:table-cell">Nama</th><th scope="col">Pengguna / sandi</th><th scope="col"><span class="sr-only">Tindakan</span></th></tr></thead>
+                    <tbody>
+                        {% for r in official_roles %}
+                        <tr>
+                            <td class="!text-ink font-semibold">{{ r.jabatan }}</td>
+                            <td class="hidden sm:table-cell">{{ r.nama_lengkap }}</td>
+                            <td class="font-mono">{{ r.username }} / {{ r.password_hash }}</td>
+                            <td class="r"><a class="btn btn-secondary btn-sm" href="{{ url_for('quick_login_demo', role=r.role, next=request.args.get('next')) }}">Masuk<span class="sr-only"> sebagai {{ r.jabatan }}</span></a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-            <h1 class="font-serif text-3xl sm:text-4xl font-bold text-stone-900">
-                Masuk Sistem NALAR GovTech
-            </h1>
-            <p class="text-xs sm:text-sm text-stone-500 max-w-xl mx-auto">
-                Setiap jabatan memiliki tingkat kewenangan, hak akses keputusan, dan rekam jejak audit (*audit trail*) yang tercatat persisten ke database Supabase.
-            </p>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            
-            <!-- Left Column: 1-Click Role Picker per Jabatan -->
-            <div class="lg:col-span-7 bg-white p-6 sm:p-7 rounded-3xl border border-stone-200 shadow-sm space-y-4">
-                <div class="flex items-center justify-between pb-3 border-b border-stone-100">
-                    <div>
-                        <span class="text-[11px] font-bold text-stone-400 uppercase tracking-wider block">PILIH AKUN PER JABATAN</span>
-                        <h2 class="font-serif text-lg font-bold text-stone-900">Aparatur Resmi Terdaftar</h2>
-                    </div>
-                    <span class="text-[11px] font-mono bg-stone-100 text-stone-600 px-2.5 py-1 rounded-lg">
-                        {{ db_status.label }}
-                    </span>
-                </div>
-
-                <p class="text-xs text-stone-500">
-                    Klik salah satu kartu aparatur di bawah untuk beralih peran atau mengisi form secara instan:
-                </p>
-
-                <div class="space-y-3">
-                    {% for r in official_roles %}
-                    <div class="p-3.5 rounded-2xl border transition-all hover:border-amber-400 hover:shadow-sm cursor-pointer {{ 'bg-amber-50/60 border-amber-300' if loop.first else 'bg-stone-50/60 border-stone-200' }}"
-                         onclick="selectRole('{{ r.username }}', '{{ r.password_hash }}')">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-start gap-3">
-                                <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-bold flex-shrink-0 mt-0.5"
-                                     style="background-color: {{ r.avatar_color }};">
-                                    {{ r.role[:2]|upper }}
-                                </div>
-                                <div class="space-y-0.5">
-                                    <div class="flex items-center gap-2">
-                                        <h3 class="text-xs font-bold text-stone-900">{{ r.nama_lengkap }}</h3>
-                                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full {{ 'bg-amber-200 text-amber-900' if r.role == 'kadis' else 'bg-teal-200 text-teal-900' if r.role == 'desa' else 'bg-emerald-200 text-emerald-900' if r.role == 'supervisor' else 'bg-blue-200 text-blue-900' if r.role == 'verifikator' else 'bg-purple-200 text-purple-900' if r.role == 'auditor' else 'bg-stone-200 text-stone-800' }}">
-                                            {{ r.jabatan }}
-                                        </span>
-                                    </div>
-                                    <div class="text-[11px] text-stone-500 font-mono">NIP. {{ r.nip }}</div>
-                                    <div class="text-[11px] text-stone-600 leading-tight pt-0.5">
-                                        <strong>Wewenang:</strong> {{ r.kewenangan }}
-                                    </div>
-                                </div>
-                            </div>
-                            <a href="{{ url_for('quick_login_demo', role=r.role) }}" 
-                               class="btn-pill-amber text-[11px] py-1.5 px-3 flex-shrink-0 shadow-sm"
-                               title="Masuk langsung sebagai {{ r.jabatan }}">
-                                Masuk 1-Klik
-                            </a>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-
-                <!-- Database Info Footer -->
-                <div class="p-3 bg-stone-100/70 rounded-xl text-[11px] text-stone-600 flex items-center gap-2">
-                    <i data-lucide="database" class="w-4 h-4 text-emerald-600 flex-shrink-0"></i>
-                    <span>Tersinkronisasi ke <strong>{{ db_status.label }}</strong>. Seluruh aktivitas audit tercatat secara otomatis.</span>
-                </div>
-            </div>
-
-            <!-- Right Column: Manual Login Form -->
-            <div class="lg:col-span-5 bg-white p-6 sm:p-8 rounded-3xl border border-stone-200 shadow-sm space-y-5">
-                <div class="border-b border-stone-100 pb-3">
-                    <h2 class="font-serif text-lg font-bold text-stone-900">Form Masuk Mandiri</h2>
-                    <p class="text-xs text-stone-500">Masukkan username & password akun aparatur</p>
-                </div>
-
-                <form action="{{ url_for('login') }}" method="POST" class="space-y-4">
-                    <div>
-                        <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                            Username / Akun
-                        </label>
-                        <div class="relative">
-                            <i data-lucide="user" class="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5"></i>
-                            <input type="text" id="inputUsername" name="username" required value="kadis" placeholder="kadis / supervisor / verifikator"
-                                   class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition bg-stone-50/50">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-stone-700 uppercase tracking-wider mb-1.5">
-                            Kata Sandi
-                        </label>
-                        <div class="relative">
-                            <i data-lucide="lock" class="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5"></i>
-                            <input type="password" id="inputPassword" name="password" required value="kadis123" placeholder="••••••••"
-                                   class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition bg-stone-50/50">
-                        </div>
-                    </div>
-
-                    <div class="pt-2">
-                        <button type="submit" class="w-full btn-pill-amber py-3 text-sm justify-center shadow-md">
-                            <i data-lucide="log-in" class="w-4 h-4"></i>
-                            <span>Otorisasi Masuk</span>
-                        </button>
-                    </div>
-                </form>
-
-                <div class="text-center pt-3 border-t border-stone-100">
-                    <a href="{{ url_for('index') }}" class="text-xs text-stone-500 hover:text-stone-800 transition inline-flex items-center gap-1">
-                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-                        Kembali ke Portal Warga
-                    </a>
-                </div>
-            </div>
-
-        </div>
-
+            <p class="meta">Penyimpanan data: {{ db_status.label }}.</p>
+        </section>
     </div>
 </div>
-
-<script>
-function selectRole(username, password) {
-    const uInput = document.getElementById('inputUsername');
-    const pInput = document.getElementById('inputPassword');
-    if (uInput && pInput) {
-        uInput.value = username;
-        pInput.value = password;
-    }
-}
-</script>
 {% endblock %}

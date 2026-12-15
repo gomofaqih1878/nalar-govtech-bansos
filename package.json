@@ -1,0 +1,15 @@
+{
+  "name": "nalar-ui",
+  "private": true,
+  "description": "Alat pengembangan tampilan NALAR. Hanya untuk build CSS dan ikon, tidak dipakai saat deploy.",
+  "scripts": {
+    "build:icons": "node tools/build-icons.mjs",
+    "build:css": "tailwindcss -c tailwind.config.js -i assets/app.css -o public/static/css/app.css --minify",
+    "watch:css": "tailwindcss -c tailwind.config.js -i assets/app.css -o public/static/css/app.css --watch",
+    "build": "npm run build:icons && npm run build:css"
+  },
+  "devDependencies": {
+    "lucide-static": "1.92.0",
+    "tailwindcss": "3.4.17"
+  }
+}

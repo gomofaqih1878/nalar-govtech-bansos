@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from 'partials/ui.html' import icon, status_from_db, nik %}
+{% block title %}Cari warga{% endblock %}
+
+{% block content %}
+<div class="wrap space-y-6 py-6 sm:py-8">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="space-y-1">
+            <h1>Cari warga</h1>
+            <p class="text-ink-2">Cari dengan NIK atau nama kepala keluarga, lalu buka hasil dan alasannya.</p>
+        </div>
+        <a class="btn btn-primary" href="{{ url_for('periksa') }}">{{ icon('plus') }}Periksa warga baru</a>
+    </div>
+
+    <form method="get" action="{{ url_for('cari') }}" role="search" class="panel panel-pad grid gap-4 md:grid-cols-[minmax(0,1fr)_14rem_auto] md:items-end">
+        <div class="field">
+            <label class="label" for="q">NIK atau nama</label>
+            <input class="input" type="search" id="q" name="q" value="{{ q }}" inputmode="search" autocomplete="off" placeholder="Contoh: 3673 atau Ahmad" {% if not q %}autofocus{% endif %}>
+        </div>
+        <div class="field">
+            <label class="label" for="status">Status</label>
+            <select class="select" id="status" name="status">
+                <option value="" {% if not status %}selected{% endif %}>Semua status</option>
+                <option value="LAYAK" {% if status == 'LAYAK' %}selected{% endif %}>Layak</option>
+                <option value="TIDAK LAYAK" {% if status == 'TIDAK LAYAK' %}selected{% endif %}>Tidak layak</option>
+            </select>
+        </div>
+        <button class="btn btn-primary" type="submit">{{ icon('search') }}Cari</button>
+    </form>
+
+    <section aria-labelledby="judul-daftar" class="space-y-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="judul-daftar" class="text-xl">
+                {% if q or status %}Hasil pencarian{% else %}Pemeriksaan terakhir{% endif %}
+            </h2>
+            <p class="meta num" role="status">{{ records|length }} data{% if q %} untuk “{{ q }}”{% endif %}</p>
+        </div>
+
+        {% if records %}
+        <div class="table-wrap max-h-[70vh]">
+            <table class="table" data-sortable>
+                <caption class="sr-only">Daftar hasil pemeriksaan. Tombol di judul kolom untuk mengurutkan.</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" aria-sort="descending"><button type="button" class="sort-btn" data-sort-key="0">Tanggal {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col"><button type="button" class="sort-btn" data-sort-key="1">Nama {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col">NIK</th>
+                        <th scope="col"><button type="button" class="sort-btn" data-sort-key="3">Status {{ icon('arrow-up-down', 'ikon-sm') }}</button></th>
+                        <th scope="col" class="hidden md:table-cell">Diperiksa oleh</th>
+                        <th scope="col"><span class="sr-only">Tindakan</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td class="num whitespace-nowrap" data-sort="{{ r.created_at }}">{{ r.tanggal }}</td>
+                        <td class="!text-ink font-semibold" data-sort="{{ r.nama|lower }}">{{ r.nama }}</td>
+                        <td>{{ nik(r.nik) }}</td>
+                        <td data-sort="{{ r.status_kelayakan }}">{{ status_from_db(r.status_kelayakan) }}</td>
+                        <td class="hidden md:table-cell">{{ r.operator_name }}</td>
+                        <td class="r"><a class="btn btn-text btn-sm whitespace-nowrap" href="{{ url_for('hasil', record_id=r.id, k=token_hasil(r)) }}">Lihat alasan<span class="sr-only"> untuk {{ r.nama }}</span>{{ icon('chevron-right', 'ikon-sm') }}</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="panel panel-pad space-y-3">
+            {% if q or status %}
+            <p class="text-lg font-semibold">Tidak ada warga yang cocok.</p>
+            <p class="text-ink-2">Periksa kembali NIK atau ejaan nama. Jika warga ini belum pernah diperiksa, mulai pemeriksaan baru.</p>
+            <div class="flex flex-wrap gap-2">
+                <a class="btn btn-primary" href="{{ url_for('periksa', nik=q if q.isdigit() else None) }}">{{ icon('plus') }}Periksa warga baru</a>
+                <a class="btn btn-secondary" href="{{ url_for('cari') }}">Tampilkan semua</a>
+            </div>
+            {% else %}
+            <p class="text-lg font-semibold">Belum ada pemeriksaan.</p>
+            <p class="text-ink-2">Hasil pemeriksaan akan muncul di sini dan bisa dibuka kembali kapan saja.</p>
+            <a class="btn btn-primary" href="{{ url_for('periksa') }}">{{ icon('plus') }}Periksa warga pertama</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

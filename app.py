@@ -14,6 +14,8 @@ from flask import (
 import pandas as pd
 from model_service import engine
 from db_service import db_engine
+from pdf_service import buat_lembar_pdf
+from explain_service import build_explanation, rupiah, tanggal_id, nomor_registrasi, rekap_alasan, GK_BPS_TERBARU, GK_BPS_PERIODE, GK_MODEL, BATAS_PER_KAPITA, BATAS_LISTRIK_VA
 
 app = Flask(
     __name__,
@@ -22,6 +24,34 @@ app = Flask(
     static_url_path='/static'
 )
 app.secret_key = os.environ.get('SECRET_KEY', 'nalar-govtech-ai-super-secret-key-2026')
+
+# Tautan hasil membawa salinan data yang ditandatangani (kunci ``k``). Di Vercel, SQLite ada di /tmp
+# dan tidak dibagi antar server, jadi tanpa ini "Jelaskan ke warga" bisa membuka server lain dan gagal.
+from itsdangerous import URLSafeSerializer, BadSignature
+_hasil_signer = URLSafeSerializer(app.secret_key, salt='nalar-hasil-v1')
+_KOLOM_TOKEN = ('id', 'created_at', 'nik', 'nama', 'pekerjaan', 'pendapatan', 'tanggungan', 'kondisi_rumah',
+                'daya_listrik', 'status_kelayakan', 'skor_kemiskinan', 'jalur_verifikasi', 'catatan_sanggahan',
+                'operator_nip', 'operator_name', 'desil_dtsen', 'catatan_petugas')
+
+
+def token_hasil(rec):
+    return _hasil_signer.dumps([rec.get(k) for k in _KOLOM_TOKEN])
+
+
+def _rec_dari_token(token, record_id):
+    if not token:
+        return None
+    try:
+        nilai = _hasil_signer.loads(token)
+    except BadSignature:
+        return None
+    if not isinstance(nilai, list) or len(nilai) != len(_KOLOM_TOKEN):
+        return None
+    rec = dict(zip(_KOLOM_TOKEN, nilai))
+    return rec if rec.get('id') == record_id else None
+
+
+app.jinja_env.globals['token_hasil'] = token_hasil
 
 
 # --- BATCH STORAGE HELPERS (Stateless compressed cookie for small CSV + /tmp fallback for large CSV) ---
@@ -81,6 +111,12 @@ def _clear_session_batch():
     session.pop('custom_batch_name', None)
     session.pop('custom_batch_count', None)
 
+def _safe_next(target):
+    """Hanya izinkan pengalihan ke halaman di dalam NALAR sendiri."""
+    if target and target.startswith('/') and not target.startswith('//'):
+        return target
+    return url_for('cari')
+
 # Session helper
 def is_logged_in():
     return session.get('logged_in', False)
@@ -102,15 +138,222 @@ def inject_global_data():
 
 # --- ROUTES ---
 
+@app.template_filter('rupiah')
+def rupiah_filter(value):
+    if isinstance(value, str):
+        value = ''.join(c for c in value if c.isdigit()) or 0
+    return rupiah(value)
+
+
+@app.template_filter('angka')
+def angka_filter(value, desimal=0):
+    try:
+        teks = f"{float(value):,.{desimal}f}"
+    except (TypeError, ValueError):
+        return value
+    return teks.replace(',', '_').replace('.', ',').replace('_', '.')
+
+
+def _login_required_redirect():
+    flash('Silakan masuk dengan akun petugas untuk membuka halaman ini.', 'info')
+    return redirect(url_for('login', next=request.full_path.rstrip('?')))
+
+
+def _form_defaults():
+    return {
+        'nik': '', 'nama': '', 'pekerjaan': '', 'pendapatan': '', 'tanggungan': '',
+        'rumah': '', 'listrik': '', 'desil_dtsen': 'Belum Terdaftar / Non-DTKS',
+        'jalur_sanggahan': 'Pemeriksaan Reguler', 'sanggahan': '', 'catatan_petugas': ''
+    }
+
+
+def _validate_periksa(form):
+    """Validasi isian formulir periksa. Mengembalikan (data_bersih, galat_per_field)."""
+    opts = engine.get_dropdown_options()
+    data = {k: (form.get(k) or '').strip() for k in _form_defaults()}
+    errors = {}
+    nik_digits = ''.join(c for c in data['nik'] if c.isdigit())
+    if len(nik_digits) != 16:
+        errors['nik'] = 'NIK harus 16 angka. Periksa kembali dari KTP atau KK.'
+    data['nik'] = nik_digits or data['nik']
+    if len(data['nama']) < 2:
+        errors['nama'] = 'Tulis nama kepala keluarga sesuai KTP.'
+    if data['pekerjaan'] not in opts['pekerjaan']:
+        errors['pekerjaan'] = 'Pilih pekerjaan kepala keluarga.'
+    try:
+        pend = float(data['pendapatan'].replace('.', '').replace(',', '').replace('Rp', '').strip())
+        if pend < 0:
+            raise ValueError
+        data['pendapatan'] = pend
+    except ValueError:
+        errors['pendapatan'] = 'Tulis penghasilan keluarga per bulan dalam angka, misalnya 1200000.'
+    try:
+        tang = int(data['tanggungan'])
+        if not 1 <= tang <= 15:
+            raise ValueError
+        data['tanggungan'] = tang
+    except ValueError:
+        errors['tanggungan'] = 'Isi jumlah anggota keluarga yang ditanggung, antara 1 dan 15 orang.'
+    if data['rumah'] not in opts['kondisi_rumah']:
+        errors['rumah'] = 'Pilih kondisi rumah.'
+    try:
+        data['listrik'] = int(data['listrik'])
+        if data['listrik'] not in opts['daya_listrik']:
+            raise ValueError
+    except ValueError:
+        errors['listrik'] = 'Pilih daya listrik terpasang.'
+    if data['desil_dtsen'] not in opts['desil_dtsen']:
+        data['desil_dtsen'] = 'Belum Terdaftar / Non-DTKS'
+    if data['jalur_sanggahan'] not in opts['jalur_verifikasi']:
+        data['jalur_sanggahan'] = 'Pemeriksaan Reguler'
+    return data, errors
+
+
+def _run_and_save(data):
+    """Jalankan penilaian (logika lama, tidak diubah), catat audit, simpan, kembalikan (hasil, record_id)."""
+    result = engine.predict_single(
+        data['pekerjaan'], data['pendapatan'], data['tanggungan'], data['rumah'], data['listrik'], data['sanggahan'],
+        desil_dtsen=data['desil_dtsen'], jalur_sanggahan=data['jalur_sanggahan'],
+        nama=data['nama'], nik=data['nik']
+    )
+    db_engine.log_audit(
+        operator_username=session.get('username', 'petugas'),
+        operator_name=session.get('operator_name', 'Petugas Dinas Sosial'),
+        operator_role=session.get('operator_role', 'verifikator'),
+        jabatan=session.get('operator_jabatan', 'Petugas Verifikator Lapangan'),
+        action_type='PREDIKSI_INDIVIDU',
+        nik_target=data['nik'],
+        nama_target=data['nama'],
+        hasil_status=result['status'],
+        detail_json={
+            'pekerjaan': data['pekerjaan'], 'pendapatan': data['pendapatan'], 'tanggungan': data['tanggungan'],
+            'rumah': data['rumah'], 'listrik': data['listrik'],
+            'prob_layak': result['prob_layak'], 'confidence': result['confidence']
+        },
+        ip_address=request.remote_addr or '127.0.0.1'
+    )
+    record_id = db_engine.save_verification_record({
+        'nik': data['nik'], 'nama': data['nama'], 'pekerjaan': data['pekerjaan'],
+        'pendapatan': data['pendapatan'], 'tanggungan': data['tanggungan'],
+        'kondisi_rumah': data['rumah'], 'daya_listrik': data['listrik'],
+        'status_kelayakan': result['status'], 'skor_kemiskinan': result['prob_layak'],
+        'jalur_verifikasi': data['jalur_sanggahan'], 'catatan_sanggahan': data['sanggahan'],
+        'operator_nip': session.get('operator_nip', 'N/A'),
+        'operator_name': session.get('operator_name', 'Petugas Verifikator Lapangan'),
+        'desil_dtsen': data['desil_dtsen'], 'catatan_petugas': data['catatan_petugas']
+    })
+    return result, record_id
+
+
+def _load_hasil(record_id, token=None):
+    """Bangun ulang penjelasan dari data yang tersimpan. Penilaian deterministik (seed tetap).
+
+    Salinan bertanda tangan di tautan dipakai lebih dulu karena nomor SQLite di Vercel bisa
+    menunjuk data lain di server lain. Kalau tidak ada, baru dicari di database lokal.
+    """
+    rec = _rec_dari_token(token, record_id) or db_engine.get_verification_record(record_id)
+    if not rec:
+        return None
+    return _hasil_dari_rec(rec)
+
+
+def _hasil_url(record_id):
+    if not record_id:
+        return None
+    rec = db_engine.get_verification_record(record_id)
+    return url_for('hasil', record_id=record_id, k=token_hasil(rec) if rec else None)
+
+
+def _hasil_dari_rec(rec):
+    inp = {
+        'pekerjaan': rec['pekerjaan'], 'pendapatan': rec['pendapatan'], 'tanggungan': rec['tanggungan'],
+        'rumah': rec['kondisi_rumah'], 'listrik': rec['daya_listrik'],
+        'desil_dtsen': rec.get('desil_dtsen') or 'Belum Terdaftar / Non-DTKS',
+        'jalur_sanggahan': rec.get('jalur_verifikasi') or 'Pemeriksaan Reguler',
+    }
+    result = engine.predict_single(
+        inp['pekerjaan'], inp['pendapatan'], inp['tanggungan'], inp['rumah'], inp['listrik'],
+        rec.get('catatan_sanggahan') or '', desil_dtsen=inp['desil_dtsen'], jalur_sanggahan=inp['jalur_sanggahan'],
+        nama=rec['nama'], nik=rec['nik']
+    )
+    ex = build_explanation(inp, result)
+    return {
+        'rec': rec, 'inp': inp, 'result': result, 'ex': ex,
+        'tanggal': tanggal_id(rec.get('created_at')),
+        'no_reg': nomor_registrasi(rec['id'], rec.get('created_at')),
+        'status_berubah': rec.get('status_kelayakan') != result['status'],
+        'k': token_hasil(rec) if rec.get('id') else '',
+    }
+
+
 @app.route('/')
 def index():
-    feature_importances = engine.get_feature_importances()
-    return render_template('index.html', feature_importances=feature_importances)
+    if is_logged_in():
+        return redirect(url_for('cari'))
+    return render_template('index.html')
+
+
+@app.route('/cari')
+def cari():
+    if not is_logged_in():
+        return _login_required_redirect()
+    q = request.args.get('q', '').strip()
+    status = request.args.get('status', '').strip()
+    records = db_engine.search_verification_records(q, status, limit=200)
+    for r in records:
+        r['tanggal'] = tanggal_id(r.get('created_at'))
+    return render_template('cari.html', records=records, q=q, status=status)
+
+
+@app.route('/periksa', methods=['GET', 'POST'])
+def periksa():
+    if not is_logged_in():
+        return _login_required_redirect()
+    if request.method == 'POST':
+        data, errors = _validate_periksa(request.form)
+        if errors:
+            return render_template('periksa.html', form=request.form, errors=errors), 422
+        try:
+            _, record_id = _run_and_save(data)
+        except Exception as e:
+            print(f"[periksa] gagal menilai: {e}")
+            return render_template('periksa.html', form=request.form, errors={},
+                                   fatal='Pemeriksaan belum bisa diproses. Data yang Anda isi masih ada di formulir. Silakan coba lagi.'), 500
+        if not record_id:
+            flash('Hasil tidak tersimpan di database lokal, jadi tidak bisa dibuka ulang. Silakan coba lagi.', 'error')
+            return render_template('periksa.html', form=request.form, errors={}), 500
+        rec = db_engine.get_verification_record(record_id)
+        return redirect(url_for('hasil', record_id=record_id, k=token_hasil(rec) if rec else None))
+    form = _form_defaults()
+    nik = request.args.get('nik', '').strip()
+    if nik:
+        form['nik'] = nik
+    return render_template('periksa.html', form=form, errors={})
+
 
 @app.route('/verifikasi')
 def verifikasi():
-    options = engine.get_dropdown_options()
-    return render_template('verifikasi.html', options=options)
+    return redirect(url_for('periksa'), code=301)
+
+
+@app.route('/hasil/<int:record_id>')
+def hasil(record_id):
+    if not is_logged_in():
+        return _login_required_redirect()
+    h = _load_hasil(record_id, request.args.get('k'))
+    if not h:
+        return render_template('not_found.html', record_id=record_id), 404
+    return render_template('hasil.html', **h)
+
+
+@app.route('/hasil/<int:record_id>/warga')
+def hasil_warga(record_id):
+    if not is_logged_in():
+        return _login_required_redirect()
+    h = _load_hasil(record_id, request.args.get('k'))
+    if not h:
+        return render_template('not_found.html', record_id=record_id), 404
+    return render_template('warga.html', **h)
 
 @app.route('/massal')
 def massal():
@@ -152,14 +395,20 @@ def reset_simulasi():
 def audit():
     feature_importances = engine.get_feature_importances()
     benchmark = engine.get_model_benchmark()
-    recent_logs = db_engine.get_audit_logs(limit=50)
+    recent_logs = db_engine.get_audit_logs(limit=200)
+    for log in recent_logs:
+        log['tanggal'] = tanggal_id(str(log.get('created_at', ''))[:19].replace('T', ' '))
     db_status = db_engine.get_status()
+    rekap = rekap_alasan(db_engine.search_verification_records(limit=5000))
     return render_template(
         'audit.html',
         feature_importances=feature_importances,
         benchmark=benchmark,
         recent_logs=recent_logs,
-        db_status=db_status
+        db_status=db_status,
+        rekap=rekap,
+        rujukan={'gk_model': GK_MODEL, 'gk_bps': GK_BPS_TERBARU, 'gk_bps_periode': GK_BPS_PERIODE,
+                 'batas_per_kapita': BATAS_PER_KAPITA, 'batas_listrik': BATAS_LISTRIK_VA}
     )
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -190,7 +439,7 @@ def login():
             )
 
             flash(f"Berhasil masuk sebagai {user['jabatan']} ({user['nama_lengkap']}).", 'success')
-            next_url = request.args.get('next') or url_for('index')
+            next_url = _safe_next(request.args.get('next'))
             return redirect(next_url)
         else:
             flash('Kredensial pegawai tidak valid. Silakan pilih akun jabatan resmi di bawah.', 'error')
@@ -223,7 +472,7 @@ def quick_login_demo():
     )
 
     flash(f"Sesi resmi {selected_role['jabatan']} aktif: {selected_role['nama_lengkap']}.", 'success')
-    next_url = request.args.get('next') or url_for('index')
+    next_url = _safe_next(request.args.get('next'))
     return redirect(next_url)
 
 @app.route('/logout')
@@ -293,7 +542,7 @@ def api_predict():
             ip_address=request.remote_addr or '127.0.0.1'
         )
 
-        db_engine.save_verification_record({
+        record_id = db_engine.save_verification_record({
             'nik': nik,
             'nama': nama,
             'pekerjaan': pekerjaan,
@@ -306,111 +555,78 @@ def api_predict():
             'jalur_verifikasi': jalur_sanggahan,
             'catatan_sanggahan': sanggahan,
             'operator_nip': session.get('operator_nip', 'N/A'),
-            'operator_name': session.get('operator_name', 'Petugas Verifikator Lapangan')
+            'operator_name': session.get('operator_name', 'Petugas Verifikator Lapangan'),
+            'desil_dtsen': desil_dtsen,
+            'catatan_petugas': data.get('catatan_petugas', '')
         })
 
-        return jsonify({'status': 'success', 'data': result})
+        return jsonify({
+            'status': 'success',
+            'data': result,
+            'record_id': record_id,
+            'hasil_url': _hasil_url(record_id)
+        })
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 400
 
 @app.route('/api/download-pdf', methods=['GET', 'POST'])
 def api_download_pdf():
     if not is_logged_in():
-        flash('Akses ditolak: Penerbitan dan pengunduhan Surat Keputusan (SK) resmi memerlukan otentikasi aparatur dinas sosial.', 'error')
+        flash('Silakan masuk sebagai petugas untuk mengunduh lembar hasil pemeriksaan.', 'error')
         return redirect(url_for('login'))
 
+    data = request.form if request.method == 'POST' else request.args
     try:
-        data = request.form if request.method == 'POST' else request.args
-        nik = data.get('nik') or '3673000000000000'
-        nama = data.get('nama') or 'Warga Pemohon'
-        pekerjaan = data.get('pekerjaan') or 'Buruh Harian'
-        
-        # Parse pendapatan safely
-        raw_pend = data.get('pendapatan')
-        try:
-            pendapatan = float(str(raw_pend).replace('Rp', '').replace('.', '').replace(',', '').strip()) if raw_pend else 1500000.0
-        except Exception:
-            pendapatan = 1500000.0
-            
-        raw_tanggungan = data.get('tanggungan')
-        try:
-            tanggungan = int(raw_tanggungan) if raw_tanggungan else 3
-        except Exception:
-            tanggungan = 3
-            
-        rumah = data.get('rumah') or 'Semi Permanen'
-        
-        raw_listrik = data.get('listrik')
-        try:
-            listrik = int(raw_listrik) if raw_listrik else 900
-        except Exception:
-            listrik = 900
-            
-        hasil = data.get('hasil') or 'LAYAK (Disetujui)'
-        sanggahan = data.get('sanggahan') or ''
-        desil_dtsen = data.get('desil_dtsen') or 'Belum Terdaftar / Non-DTKS'
-        jalur_sanggahan = data.get('jalur_sanggahan') or 'Normal'
-        
-        is_official = is_logged_in()
-        op_name = session.get('operator_name', 'Drs. Hendro Wibowo, M.Si')
-        op_nip = session.get('operator_nip', '19850314 201001 1 008')
-        catatan_petugas = data.get('catatan_petugas', '')
-        
-        # Compute rich narrative XAI context
-        calc_res = engine.predict_single(
-            pekerjaan, pendapatan, tanggungan, rumah, listrik, sanggahan,
-            desil_dtsen=desil_dtsen, jalur_sanggahan=jalur_sanggahan,
-            nama=nama, nik=nik
-        )
-        complex_xai = calc_res.get('complex_xai')
-        
-        pdf_path = engine.generate_pdf(
-            nik, nama, pekerjaan, pendapatan, tanggungan, rumah, listrik, hasil, sanggahan,
-            is_official=is_official,
-            operator_name=op_name,
-            operator_nip=op_nip,
-            catatan_petugas=catatan_petugas,
-            desil_dtsen=desil_dtsen,
-            jalur_sanggahan=jalur_sanggahan,
-            complex_xai=complex_xai
-        )
-        with open(pdf_path, 'rb') as f:
-            pdf_bytes = io.BytesIO(f.read())
-        try:
-            os.remove(pdf_path)
-            temp_parent = os.path.dirname(pdf_path)
-            if os.path.exists(temp_parent) and not os.listdir(temp_parent):
-                os.rmdir(temp_parent)
-        except Exception:
-            pass
-            
-        safe_nik = "".join(c for c in str(nik) if c.isalnum() or c in ('-', '_')) or '3673000000000000'
-        prefix_doc = "SK_Resmi_Dinsos" if is_official else "Simulasi_Mandiri_Warga"
+        h = None
+        record_id = data.get('record_id', type=int)
+        if record_id:
+            h = _load_hasil(record_id, data.get('k'))
+            if not h:
+                return render_template('not_found.html', record_id=record_id), 404
+        else:
+            # Jalur lama (formulir tanpa nomor): bangun data dari isian, tanpa menyimpan.
+            def angka(nama, bawaan):
+                try:
+                    return int(float(str(data.get(nama, '')).replace('Rp', '').replace('.', '').replace(',', '').strip()))
+                except ValueError:
+                    return bawaan
+            rec = {
+                'id': None, 'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'nik': data.get('nik') or '3673000000000000', 'nama': data.get('nama') or 'Warga Pemohon',
+                'pekerjaan': data.get('pekerjaan') or 'Buruh Harian', 'pendapatan': angka('pendapatan', 1500000),
+                'tanggungan': angka('tanggungan', 3), 'kondisi_rumah': data.get('rumah') or 'Semi Permanen',
+                'daya_listrik': angka('listrik', 900), 'status_kelayakan': '',
+                'jalur_verifikasi': data.get('jalur_sanggahan') or 'Pemeriksaan Reguler',
+                'catatan_sanggahan': data.get('sanggahan') or '', 'catatan_petugas': data.get('catatan_petugas') or '',
+                'desil_dtsen': data.get('desil_dtsen') or 'Belum Terdaftar / Non-DTKS',
+                'operator_name': session.get('operator_name', ''), 'operator_nip': session.get('operator_nip', ''),
+            }
+            h = _hasil_dari_rec(rec)
+            h['no_reg'] = 'NLR-' + rec['created_at'][:10].replace('-', '') + '-DRAF'
 
-        # Audit Log PDF Download
+        rec = h['rec']
+        pdf_bytes = buat_lembar_pdf(h, operator_nip=session.get('operator_nip', ''))
+        safe_nik = "".join(c for c in str(rec.get('nik')) if c.isalnum()) or 'warga'
+        nama_berkas = f"Hasil_Pemeriksaan_NALAR_{safe_nik}.pdf"
+
         db_engine.log_audit(
-            operator_username=session.get('username', 'warga_publik'),
-            operator_name=session.get('operator_name', nama),
-            operator_role=session.get('operator_role', 'publik'),
-            jabatan=session.get('operator_jabatan', 'Pemohon / Verifikator Lapangan'),
+            operator_username=session.get('username', 'petugas'),
+            operator_name=session.get('operator_name', ''),
+            operator_role=session.get('operator_role', ''),
+            jabatan=session.get('operator_jabatan', ''),
             action_type='UNDUH_SK_PDF',
-            nik_target=nik,
-            nama_target=nama,
-            hasil_status=hasil,
-            detail_json={'pekerjaan': pekerjaan, 'is_official': is_official, 'dokumen': f"{prefix_doc}_{safe_nik}.pdf"},
+            nik_target=rec.get('nik'),
+            nama_target=rec.get('nama'),
+            hasil_status=h['result']['status'],
+            detail_json={'pekerjaan': rec.get('pekerjaan'), 'dokumen': nama_berkas, 'nomor': h['no_reg']},
             ip_address=request.remote_addr or '127.0.0.1'
         )
-
-        return send_file(
-            pdf_bytes,
-            as_attachment=True,
-            download_name=f"{prefix_doc}_{safe_nik}.pdf",
-            mimetype="application/pdf"
-        )
+        return send_file(io.BytesIO(pdf_bytes), as_attachment=True, download_name=nama_berkas, mimetype='application/pdf')
     except Exception as e:
         import traceback
         traceback.print_exc()
-        return jsonify({'status': 'error', 'message': str(e)}), 500
+        flash('PDF belum bisa dibuat. Silakan coba lagi, atau pakai "Jelaskan ke warga" lalu simpan sebagai PDF.', 'error')
+        return redirect(request.referrer or url_for('cari'))
 
 @app.route('/api/batch-process', methods=['POST'])
 def api_batch_process():
@@ -609,6 +825,10 @@ def api_quick_search_nik():
     # Return random row as demo
     sample = df.sample(1).iloc[0].to_dict()
     return jsonify({'found': False, 'sample': sample})
+
+@app.route('/favicon.ico')
+def favicon():
+    return redirect(url_for('static', filename='favicon.svg'), code=301)
 
 @app.route('/health')
 def health():

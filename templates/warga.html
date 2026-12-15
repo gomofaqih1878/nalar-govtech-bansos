@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from 'partials/ui.html' import icon %}
+{% block title %}Penjelasan untuk {{ rec.nama }}{% endblock %}
+
+{% block head_extra %}
+<style>
+  /* Lembar warga: huruf besar, satu halaman A4 */
+  .lembar { font-size: 1.25rem; line-height: 1.6; }
+  .lembar h1 { font-size: var(--text-4xl); line-height: 1.2; }
+  .lembar h2 { font-size: var(--text-2xl); }
+  @media print {
+    html { font-size: 11pt; }
+    .lembar { font-size: 12.5pt; line-height: 1.4; max-width: none; padding: 0 !important; border: 0; }
+    .lembar > :not([hidden]) ~ :not([hidden]) { margin-top: 10pt !important; }
+    .lembar section > :not([hidden]) ~ :not([hidden]) { margin-top: 4pt !important; }
+    .lembar h1 { font-size: 22pt; }
+    .lembar h2 { font-size: 15pt; }
+    .lembar .verdict { padding: 10pt 14pt; }
+    .lembar li + li { margin-top: 3pt !important; }
+    .wrap { padding: 0 !important; max-width: none; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set vk = {'layak': 'circle-check', 'tolak': 'circle-x', 'cek': 'triangle-alert'}[ex.tampil] %}
+{% set vc = {'layak': 'text-layak', 'tolak': 'text-tolak', 'cek': 'text-cek'}[ex.tampil] %}
+<div class="wrap py-6">
+    <div class="no-print mx-auto mb-4 flex max-w-[52rem] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <a href="{{ url_for('hasil', record_id=rec.id, k=k or None) }}" class="inline-flex min-h-tap items-center gap-1">{{ icon('arrow-left', 'ikon-sm') }}Kembali ke hasil lengkap</a>
+        <div class="flex gap-2">
+            <button type="button" class="btn btn-primary" data-print>{{ icon('printer') }}Cetak atau simpan PDF</button>
+        </div>
+    </div>
+    <p class="no-print mx-auto mb-4 max-w-[52rem] text-base text-muted">Lembar ini dibuat untuk diberikan atau dibacakan kepada warga. Pilih "Simpan sebagai PDF" di jendela cetak untuk mengirimnya lewat pesan.</p>
+
+    <article class="lembar panel mx-auto max-w-[52rem] space-y-6 p-6 sm:p-10">
+        <header class="flex items-start justify-between gap-4 border-b border-line pb-4">
+            <div>
+                <p class="text-base text-muted">Penjelasan hasil pemeriksaan bantuan sosial</p>
+                <p class="font-bold">{{ rec.nama }}</p>
+                <p class="text-base text-ink-2">NIK <span class="font-mono">{{ rec.nik }}</span></p>
+            </div>
+            <p class="text-right text-base text-ink-2"><span class="num">{{ tanggal.split(',')[0] }}</span><br><span class="font-mono text-sm">{{ no_reg }}</span></p>
+        </header>
+
+        <section aria-labelledby="hasil-warga" class="verdict verdict-{{ ex.tampil }}">
+            <p class="text-base font-semibold text-ink-2">Hasil</p>
+            <h1 id="hasil-warga" class="flex items-center gap-3 {{ vc }}">{{ icon(vk, '!h-10 !w-10') }}{{ ex.judul_status_warga }}</h1>
+            <p class="mt-2 text-ink">{{ ex.ringkasan_warga }}</p>
+        </section>
+
+        <section aria-labelledby="kenapa" class="space-y-2">
+            <h2 id="kenapa">Kenapa?</h2>
+            <ol class="list-decimal space-y-2 pl-7">
+                {% for a in ex.alasan_warga %}<li>{{ a }}</li>{% endfor %}
+            </ol>
+            <p class="text-base text-muted">Data di atas berasal dari jawaban saat pemeriksaan oleh petugas.</p>
+        </section>
+
+        <section aria-labelledby="langkah-warga" class="space-y-2">
+            <h2 id="langkah-warga">Apa yang bisa Bapak/Ibu lakukan?</h2>
+            <ol class="list-decimal space-y-2 pl-7">
+                {% for l in ex.langkah %}<li>{{ l }}</li>{% endfor %}
+            </ol>
+            <p class="font-semibold">Bawa dokumen ini:</p>
+            <ul class="space-y-1">
+                {% for d in ex.dokumen %}<li class="flex items-start gap-2">{{ icon('check', 'mt-1') }}{{ d }}</li>{% endfor %}
+            </ul>
+            <p class="font-semibold">Tempat bertanya:</p>
+            <ul class="space-y-1">
+                <li class="flex items-start gap-2">{{ icon('map-pin', 'mt-1') }}Kantor desa/kelurahan setempat</li>
+                <li class="flex items-start gap-2">{{ icon('phone', 'mt-1') }}Telepon Kemensos 021-171 (24 jam)</li>
+            </ul>
+        </section>
+
+        <footer class="border-t border-line pt-4 text-base text-ink-2">
+            <p>Diperiksa oleh {{ rec.operator_name }}, {{ tanggal }} WIB. <span class="text-sm text-muted">Dibuat oleh NALAR, purwarupa penelitian. Lembar ini bukan surat keputusan resmi.</span></p>
+        </footer>
+    </article>
+</div>
+{% endblock %}

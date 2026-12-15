@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from 'partials/ui.html' import icon %}
+{% block title %}Hasil tidak ditemukan{% endblock %}
+{% block content %}
+<div class="wrap max-w-prose space-y-4 py-10">
+    <h1>Hasil pemeriksaan tidak ditemukan</h1>
+    <p class="text-ink-2">Nomor {{ record_id }} tidak ada di database lokal. Tautan mungkin salah ketik, atau data dibuat di server lain.</p>
+    <div class="flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="{{ url_for('cari') }}">{{ icon('search') }}Cari warga</a>
+        <a class="btn btn-secondary" href="{{ url_for('periksa') }}">Periksa warga baru</a>
+    </div>
+</div>
+{% endblock %}

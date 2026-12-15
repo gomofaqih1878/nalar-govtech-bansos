@@ -50,8 +50,14 @@ CREATE TABLE IF NOT EXISTS verification_records (
     jalur_verifikasi VARCHAR(100),
     catatan_sanggahan TEXT,
     operator_nip VARCHAR(30),
-    operator_name VARCHAR(150)
+    operator_name VARCHAR(150),
+    desil_dtsen VARCHAR(100),
+    catatan_petugas TEXT
 );
+
+-- Migrasi untuk tabel yang sudah ada (redesign 2026-12): kolom tambahan agar penjelasan bisa dibuka ulang
+ALTER TABLE verification_records ADD COLUMN IF NOT EXISTS desil_dtsen VARCHAR(100);
+ALTER TABLE verification_records ADD COLUMN IF NOT EXISTS catatan_petugas TEXT;
 
 -- INDEX UNTUK OPTIMASI QUERY
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);

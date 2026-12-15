@@ -6,3 +6,11 @@ __pycache__/
 test_app.py
 dashboard_xai_bansos_final.py
 *.log
+.claude/
+node_modules/
+assets/
+tools/
+package.json
+package-lock.json
+tailwind.config.js
+docs/

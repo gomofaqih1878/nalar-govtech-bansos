@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% from 'partials/ui.html' import icon, field_error, tag %}
+{% block title %}Periksa warga baru{% endblock %}
+
+{% macro select_field(name, label, options, hint=None, suffix='') %}
+<div class="field">
+    <label class="label" for="f-{{ name }}">{{ label }}</label>
+    {% if hint %}<p class="hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
+    {{ field_error(errors, name) }}
+    <select class="select" id="f-{{ name }}" name="{{ name }}" required
+        {% if errors.get(name) %}aria-invalid="true"{% endif %}
+        aria-describedby="{% if hint %}{{ name }}-hint {% endif %}{% if errors.get(name) %}{{ name }}-error{% endif %}">
+        <option value="" {% if not form.get(name) %}selected{% endif %} disabled>Pilih</option>
+        {% for o in options %}
+        <option value="{{ o }}" {% if form.get(name)|string == o|string %}selected{% endif %}>{{ o }}{{ suffix }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="wrap py-6 sm:py-8">
+    <div class="mx-auto max-w-[44rem] space-y-6">
+        <div class="space-y-1">
+            <p class="no-print"><a href="{{ url_for('cari') }}" class="inline-flex min-h-tap items-center gap-1">{{ icon('arrow-left', 'ikon-sm') }}Kembali ke daftar warga</a></p>
+            <h1>Periksa warga baru</h1>
+            <p class="text-ink-2">Isi sesuai dokumen dan hasil kunjungan. Setelah dikirim, hasil dan alasannya tersimpan dan bisa dibuka lagi.</p>
+        </div>
+
+        {% if errors %}
+        <div class="notice notice-tolak" role="alert" tabindex="-1" id="ringkasan-galat">
+            {{ icon('circle-x', 'mt-0.5 text-tolak') }}
+            <div>
+                <p class="font-semibold">Ada {{ errors|length }} isian yang perlu diperbaiki</p>
+                <ul class="mt-1 list-disc pl-5">
+                    {% for k, msg in errors.items() %}<li><a href="#f-{{ k }}">{{ msg }}</a></li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+        {% if fatal %}
+        <div class="notice notice-tolak" role="alert">{{ icon('circle-x', 'mt-0.5 text-tolak') }}<p>{{ fatal }}</p></div>
+        {% endif %}
+
+        <details class="panel no-print">
+            <summary class="flex min-h-tap cursor-pointer items-center gap-2 px-4 font-semibold">{{ icon('list-checks', 'text-muted') }}Isi contoh untuk demo</summary>
+            <div class="flex flex-col gap-2 border-t border-line p-4 sm:flex-row sm:flex-wrap">
+                <button type="button" class="btn btn-secondary btn-sm" data-demo="layak">Buruh harian, 4 orang</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-demo="pns">Kepala keluarga PNS</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-demo="marjinal">Petani, penghasilan dekat batas</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-demo="sengketa_dtsen">Desil 10 di DTSEN, kondisi miskin</button>
+            </div>
+        </details>
+
+        <form method="post" action="{{ url_for('periksa') }}" id="formPeriksa" class="panel panel-pad space-y-8" novalidate>
+            <fieldset class="group space-y-4 !border-t-0 !pt-0">
+                <legend>Identitas</legend>
+                <div class="field">
+                    <label class="label" for="f-nik">NIK kepala keluarga</label>
+                    <p class="hint" id="nik-hint">16 angka, sesuai KTP atau KK.</p>
+                    {{ field_error(errors, 'nik') }}
+                    <input class="input font-mono" id="f-nik" name="nik" value="{{ form.get('nik', '') }}" inputmode="numeric" autocomplete="off" maxlength="20" required
+                        aria-describedby="nik-hint{% if errors.get('nik') %} nik-error{% endif %}" {% if errors.get('nik') %}aria-invalid="true"{% endif %}>
+                </div>
+                <div class="field">
+                    <label class="label" for="f-nama">Nama kepala keluarga</label>
+                    {{ field_error(errors, 'nama') }}
+                    <input class="input" id="f-nama" name="nama" value="{{ form.get('nama', '') }}" autocomplete="off" required
+                        {% if errors.get('nama') %}aria-invalid="true" aria-describedby="nama-error"{% endif %}>
+                </div>
+            </fieldset>
+
+            <fieldset class="group space-y-4">
+                <legend>Ekonomi keluarga</legend>
+                {{ select_field('pekerjaan', 'Pekerjaan kepala keluarga', options.pekerjaan) }}
+                <div class="notice notice-cek" data-rule="asn" hidden>
+                    {{ icon('scale', 'mt-0.5') }}
+                    <p><strong>Aturan:</strong> keluarga dengan kepala keluarga PNS, TNI, atau POLRI aktif tidak dapat menerima bantuan sosial, berapa pun penghasilannya.</p>
+                </div>
+                <div class="field">
+                    <label class="label" for="f-pendapatan">Penghasilan keluarga per bulan</label>
+                    <p class="hint" id="pendapatan-hint">Jumlah seluruh penghasilan anggota keluarga, dalam rupiah. Tulis angka saja.</p>
+                    {{ field_error(errors, 'pendapatan') }}
+                    <div class="flex items-stretch">
+                        <span class="inline-flex items-center rounded-l border border-r-0 border-line-strong bg-surface-2 px-3 font-semibold text-ink-2" aria-hidden="true">Rp</span>
+                        <input class="input num !rounded-l-none" id="f-pendapatan" name="pendapatan" value="{{ form.get('pendapatan', '')|string|replace('.0', '') }}" inputmode="numeric" autocomplete="off" required
+                            aria-describedby="pendapatan-hint{% if errors.get('pendapatan') %} pendapatan-error{% endif %}" {% if errors.get('pendapatan') %}aria-invalid="true"{% endif %}>
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="label" for="f-tanggungan">Jumlah anggota keluarga yang ditanggung</label>
+                    <p class="hint" id="tanggungan-hint">Termasuk kepala keluarga.</p>
+                    {{ field_error(errors, 'tanggungan') }}
+                    <input class="input num max-w-[10rem]" type="number" min="1" max="15" id="f-tanggungan" name="tanggungan" value="{{ form.get('tanggungan', '') }}" inputmode="numeric" required
+                        aria-describedby="tanggungan-hint{% if errors.get('tanggungan') %} tanggungan-error{% endif %}" {% if errors.get('tanggungan') %}aria-invalid="true"{% endif %}>
+                </div>
+                <p class="unverified num flex items-start gap-2" data-perkapita hidden aria-live="polite"></p>
+            </fieldset>
+
+            <fieldset class="group space-y-4">
+                <legend>Rumah dan listrik</legend>
+                {{ select_field('rumah', 'Kondisi rumah', options.kondisi_rumah, 'Berdasarkan pengamatan langsung saat kunjungan.') }}
+                {{ select_field('listrik', 'Daya listrik terpasang', options.daya_listrik, 'Lihat di meteran atau rekening listrik.', ' VA') }}
+                <div class="notice notice-cek" data-rule="listrik" hidden>
+                    {{ icon('scale', 'mt-0.5') }}
+                    <p><strong>Aturan:</strong> daya listrik di atas 900 VA tidak termasuk golongan bersubsidi dan menjadi syarat yang tidak terpenuhi.</p>
+                </div>
+            </fieldset>
+
+            <fieldset class="group space-y-4">
+                <legend>Data pusat</legend>
+                <div class="field">
+                    <label class="label" for="f-desil_dtsen">Desil keluarga di DTSEN</label>
+                    <p class="hint" id="desil-hint">Tidak dipakai untuk menilai. Dipakai untuk mendeteksi selisih antara data pusat dan kondisi lapangan.</p>
+                    <select class="select" id="f-desil_dtsen" name="desil_dtsen" aria-describedby="desil-hint">
+                        {% for d in options.desil_dtsen %}<option value="{{ d }}" {% if form.get('desil_dtsen') == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label class="label" for="f-jalur_sanggahan">Jalur pemeriksaan</label>
+                    <select class="select" id="f-jalur_sanggahan" name="jalur_sanggahan">
+                        {% for j in options.jalur_verifikasi %}<option value="{{ j }}" {% if form.get('jalur_sanggahan') == j %}selected{% endif %}>{{ j }}</option>{% endfor %}
+                    </select>
+                </div>
+            </fieldset>
+
+            <fieldset class="group space-y-4">
+                <legend>Catatan</legend>
+                <div class="field">
+                    <label class="label" for="f-sanggahan">Keterangan atau keluhan warga <span class="font-normal text-muted">(tidak wajib)</span></label>
+                    <textarea class="textarea" id="f-sanggahan" name="sanggahan" rows="3">{{ form.get('sanggahan', '') }}</textarea>
+                </div>
+                <div class="field">
+                    <label class="label" for="f-catatan_petugas">Catatan petugas <span class="font-normal text-muted">(tidak wajib)</span></label>
+                    <p class="hint" id="catatan-hint">Muncul di jejak keputusan. Contoh: sudah dikunjungi, kondisi sesuai isian.</p>
+                    <textarea class="textarea" id="f-catatan_petugas" name="catatan_petugas" rows="2" aria-describedby="catatan-hint">{{ form.get('catatan_petugas', '') }}</textarea>
+                </div>
+            </fieldset>
+
+            <div class="flex flex-col gap-2 border-t border-line pt-6 sm:flex-row sm:items-center">
+                <button type="submit" class="btn btn-primary" data-loading-text="Memeriksa…">{{ icon('search') }}<span>Periksa kelayakan</span></button>
+                <p class="text-sm text-muted">Pemeriksaan dicatat atas nama {{ operator_name }}.</p>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
