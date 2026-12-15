@@ -250,6 +250,12 @@ def build_explanation(inp, result):
             + ('Kondisi ini menguatkan kelayakan.' if rumah_menguatkan else 'Kondisi ini mengurangi kelayakan.')
         )
 
+    if perlu_cek:
+        if cx.get('is_dtsen_anomaly'):
+            alasan_warga.insert(0, 'Data keluarga di catatan pusat (DTSEN) berbeda dengan kondisi yang dilihat petugas, jadi perlu dicocokkan dulu.')
+        else:
+            alasan_warga.insert(0, 'Kondisi keluarga dekat dengan batas syarat, jadi petugas perlu memastikan datanya sekali lagi.')
+
     # ---------- 6. Apa yang bisa dilakukan ----------
     if asn:
         langkah = [

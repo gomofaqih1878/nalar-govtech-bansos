@@ -9,10 +9,15 @@
   .lembar h1 { font-size: var(--text-4xl); line-height: 1.2; }
   .lembar h2 { font-size: var(--text-2xl); }
   @media print {
-    .lembar { font-size: 13pt; line-height: 1.45; max-width: none; padding: 0; border: 0; }
-    .lembar h1 { font-size: 24pt; }
+    html { font-size: 11pt; }
+    .lembar { font-size: 12.5pt; line-height: 1.4; max-width: none; padding: 0 !important; border: 0; }
+    .lembar > :not([hidden]) ~ :not([hidden]) { margin-top: 10pt !important; }
+    .lembar section > :not([hidden]) ~ :not([hidden]) { margin-top: 4pt !important; }
+    .lembar h1 { font-size: 22pt; }
     .lembar h2 { font-size: 15pt; }
-    main { padding: 0 !important; }
+    .lembar .verdict { padding: 10pt 14pt; }
+    .lembar li + li { margin-top: 3pt !important; }
+    .wrap { padding: 0 !important; max-width: none; }
   }
 </style>
 {% endblock %}
@@ -70,8 +75,7 @@
         </section>
 
         <footer class="border-t border-line pt-4 text-base text-ink-2">
-            <p>Diperiksa oleh {{ rec.operator_name }}, {{ tanggal }} WIB.</p>
-            <p class="text-sm text-muted">Dibuat oleh NALAR, purwarupa penelitian. Lembar ini bukan surat keputusan resmi.</p>
+            <p>Diperiksa oleh {{ rec.operator_name }}, {{ tanggal }} WIB. <span class="text-sm text-muted">Dibuat oleh NALAR, purwarupa penelitian. Lembar ini bukan surat keputusan resmi.</span></p>
         </footer>
     </article>
 </div>
