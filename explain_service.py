@@ -311,3 +311,40 @@ def build_explanation(inp, result):
         'dtsen_narasi': cx.get('dtsen_anomaly_narrative', ''),
         'berita_acara': cx.get('scientific_justification', ''),
     }
+
+
+ALASAN_LABEL = {
+    'asn': 'Pekerjaan PNS/TNI/POLRI (aturan pengecualian)',
+    'pendapatan': 'Penghasilan per orang di atas batas',
+    'listrik': 'Daya listrik di atas 900 VA',
+    'model': 'Penilaian model (syarat wajib terpenuhi)',
+}
+
+
+def alasan_utama(rec):
+    """Alasan utama untuk satu catatan TIDAK LAYAK, dibaca dari aturan rujukan (tanpa menjalankan model)."""
+    if is_asn(rec.get('pekerjaan')):
+        return 'asn'
+    try:
+        per_kapita = float(rec.get('pendapatan') or 0) / max(1, int(rec.get('tanggungan') or 1))
+    except (TypeError, ValueError):
+        per_kapita = 0
+    if per_kapita > BATAS_PER_KAPITA:
+        return 'pendapatan'
+    if int(rec.get('daya_listrik') or 0) > BATAS_LISTRIK_VA:
+        return 'listrik'
+    return 'model'
+
+
+def rekap_alasan(records):
+    total = len(records)
+    layak = sum(1 for r in records if r.get('status_kelayakan') == 'LAYAK')
+    tolak = [r for r in records if r.get('status_kelayakan') != 'LAYAK']
+    hitung = {k: 0 for k in ALASAN_LABEL}
+    for r in tolak:
+        hitung[alasan_utama(r)] += 1
+    baris = [
+        {'kunci': k, 'label': ALASAN_LABEL[k], 'jumlah': n, 'porsi': round(n / len(tolak) * 100) if tolak else 0}
+        for k, n in sorted(hitung.items(), key=lambda kv: kv[1], reverse=True)
+    ]
+    return {'total': total, 'layak': layak, 'tolak': len(tolak), 'baris': baris}

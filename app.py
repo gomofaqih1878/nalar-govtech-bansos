@@ -14,7 +14,7 @@ from flask import (
 import pandas as pd
 from model_service import engine
 from db_service import db_engine
-from explain_service import build_explanation, rupiah, tanggal_id, nomor_registrasi
+from explain_service import build_explanation, rupiah, tanggal_id, nomor_registrasi, rekap_alasan, GK_BPS_TERBARU, GK_BPS_PERIODE, GK_MODEL, BATAS_PER_KAPITA, BATAS_LISTRIK_VA
 
 app = Flask(
     __name__,
@@ -111,7 +111,18 @@ def inject_global_data():
 
 @app.template_filter('rupiah')
 def rupiah_filter(value):
+    if isinstance(value, str):
+        value = ''.join(c for c in value if c.isdigit()) or 0
     return rupiah(value)
+
+
+@app.template_filter('angka')
+def angka_filter(value, desimal=0):
+    try:
+        teks = f"{float(value):,.{desimal}f}"
+    except (TypeError, ValueError):
+        return value
+    return teks.replace(',', '_').replace('.', ',').replace('_', '.')
 
 
 def _login_required_redirect():
@@ -338,14 +349,20 @@ def reset_simulasi():
 def audit():
     feature_importances = engine.get_feature_importances()
     benchmark = engine.get_model_benchmark()
-    recent_logs = db_engine.get_audit_logs(limit=50)
+    recent_logs = db_engine.get_audit_logs(limit=200)
+    for log in recent_logs:
+        log['tanggal'] = tanggal_id(str(log.get('created_at', ''))[:19].replace('T', ' '))
     db_status = db_engine.get_status()
+    rekap = rekap_alasan(db_engine.search_verification_records(limit=5000))
     return render_template(
         'audit.html',
         feature_importances=feature_importances,
         benchmark=benchmark,
         recent_logs=recent_logs,
-        db_status=db_status
+        db_status=db_status,
+        rekap=rekap,
+        rujukan={'gk_model': GK_MODEL, 'gk_bps': GK_BPS_TERBARU, 'gk_bps_periode': GK_BPS_PERIODE,
+                 'batas_per_kapita': BATAS_PER_KAPITA, 'batas_listrik': BATAS_LISTRIK_VA}
     )
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -509,7 +526,7 @@ def api_predict():
 @app.route('/api/download-pdf', methods=['GET', 'POST'])
 def api_download_pdf():
     if not is_logged_in():
-        flash('Akses ditolak: Penerbitan dan pengunduhan Surat Keputusan (SK) resmi memerlukan otentikasi aparatur dinas sosial.', 'error')
+        flash('Silakan masuk sebagai petugas untuk mengunduh lembar hasil pemeriksaan.', 'error')
         return redirect(url_for('login'))
 
     try:
@@ -578,7 +595,7 @@ def api_download_pdf():
             pass
             
         safe_nik = "".join(c for c in str(nik) if c.isalnum() or c in ('-', '_')) or '3673000000000000'
-        prefix_doc = "SK_Resmi_Dinsos" if is_official else "Simulasi_Mandiri_Warga"
+        prefix_doc = "Hasil_Pemeriksaan_NALAR" if is_official else "Simulasi_Mandiri_Warga"
 
         # Audit Log PDF Download
         db_engine.log_audit(
