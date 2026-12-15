@@ -95,6 +95,7 @@
     border-radius: 2px;
   }
   table { font-variant-numeric: tabular-nums; }
+  input[type='range'], input[type='checkbox'], input[type='radio'] { accent-color: var(--color-primary); }
   [hidden] { display: none !important; }
 }
 

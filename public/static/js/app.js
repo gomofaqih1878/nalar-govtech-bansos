@@ -254,16 +254,18 @@
       $('#simAnnual').textContent = angkaRp(sim.total_annual_budget);
       $('#simBuffer').textContent = angka(sim.buffer_quota || 0);
       $('#simRegular').textContent = angka(sim.regular_quota || 0);
-      const tb = $('#simAdmittedBody');
-      tb.innerHTML = (sim.admitted_preview || []).map((r, i) => `<tr>
-        <td class="r num">${i + 1}</td>
+      const baris = (rows, start) => (rows || []).map((r, i) => `<tr>
+        <td class="r num">${start + i}</td>
         <td class="font-mono">${esc(r.NIK_Keluarga)}</td>
         <td>${esc(r.Pekerjaan_Kepala_Keluarga)}</td>
         <td class="r num">${rupiah(r.Pendapatan_Bln_Rp)}</td>
         <td class="r num">${esc(r.Jml_Tanggungan)}</td>
         <td class="r num">${Number(r.Skor_Kemiskinan).toLocaleString('id-ID', { minimumFractionDigits: 3 })}</td>
-        <td>${/Buffer/.test(r.Keputusan || '') ? badge('cek', 'Cadangan sanggahan') : badge('layak', 'Masuk kuota')}</td>
+        <td>${/Buffer/.test(r.Keputusan || '') ? badge('cek', 'Cadangan sanggahan') : /Antrean/.test(r.Keputusan || '') ? '<span class="text-ink-2">Antrean cadangan</span>' : /Ditolak/.test(r.Keputusan || '') ? badge('tolak', 'Dikecualikan aturan') : badge('layak', 'Masuk kuota')}</td>
       </tr>`).join('');
+      $('#simAdmittedBody').innerHTML = baris(sim.admitted_preview, 1);
+      const wb = $('#simWaitingBody');
+      if (wb) wb.innerHTML = baris(sim.waiting_preview, Number(sim.quota) + 1);
     }
   }
 
