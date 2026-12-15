@@ -97,6 +97,7 @@
   table { font-variant-numeric: tabular-nums; }
   input[type='range'], input[type='checkbox'], input[type='radio'] { accent-color: var(--color-primary); }
   [hidden] { display: none !important; }
+  [tabindex='-1']:focus { outline: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -149,7 +150,7 @@
   .meta { @apply text-sm text-muted; }
 
   /* Lencana status: ikon + teks + warna */
-  .status { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-semibold; }
+  .status { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-sm font-semibold; }
   .status-layak { @apply border-layak-line bg-layak-soft text-layak; }
   .status-tolak { @apply border-tolak-line bg-tolak-soft text-tolak; }
   .status-cek { @apply border-cek-line bg-cek-soft text-cek; }
@@ -178,7 +179,7 @@
   .table-wrap { @apply relative overflow-auto rounded-md border border-line bg-surface; }
   .table { @apply w-full border-collapse text-left text-sm; }
   .table th { @apply sticky top-0 z-10 border-b border-line-strong bg-surface-2 px-3 py-2 text-xs font-semibold uppercase text-ink-2; letter-spacing: 0.03em; }
-  .table td { @apply border-b border-line px-3 py-2 align-top text-ink-2; height: var(--tap); }
+  .table td { @apply border-b border-line px-3 py-2 align-middle text-ink-2; height: var(--tap); }
   .table tbody tr:hover td { @apply bg-canvas; }
   .table .r { @apply text-right; }
   .sort-btn { @apply inline-flex min-h-tap items-center gap-1 font-semibold uppercase text-ink-2; letter-spacing: 0.03em; }
