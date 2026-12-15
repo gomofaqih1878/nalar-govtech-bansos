@@ -27,7 +27,7 @@
 {% set vc = {'layak': 'text-layak', 'tolak': 'text-tolak', 'cek': 'text-cek'}[ex.tampil] %}
 <div class="wrap py-6">
     <div class="no-print mx-auto mb-4 flex max-w-[52rem] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <a href="{{ url_for('hasil', record_id=rec.id) }}" class="inline-flex min-h-tap items-center gap-1">{{ icon('arrow-left', 'ikon-sm') }}Kembali ke hasil lengkap</a>
+        <a href="{{ url_for('hasil', record_id=rec.id, k=k or None) }}" class="inline-flex min-h-tap items-center gap-1">{{ icon('arrow-left', 'ikon-sm') }}Kembali ke hasil lengkap</a>
         <div class="flex gap-2">
             <button type="button" class="btn btn-primary" data-print>{{ icon('printer') }}Cetak atau simpan PDF</button>
         </div>

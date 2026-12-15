@@ -78,13 +78,38 @@ class FlaskAppTestCase(unittest.TestCase):
                      'Apa yang bisa dilakukan', 'Jejak keputusan', 'Data belum terverifikasi', 'Rp742.500'):
             self.assertIn(text, page)
         self.assertNotIn('Pekerjaan &lt;= 0.00', page.split('Rincian teknis')[0])
-        warga = self.app.get(loc + '/warga').data.decode()
+        path, _, query = loc.partition('?')
+        warga = self.app.get(path + '/warga?' + query).data.decode()
         self.assertIn('Kenapa?', warga)
         self.assertIn('Apa yang bisa Bapak/Ibu lakukan?', warga)
         # Hasil bisa ditemukan lewat pencarian
         cari = self.app.get('/cari?q=3673892100450012').data.decode()
-        self.assertIn(loc, cari)
+        self.assertIn(path + '?k=', cari)
         print(" [PASS] Periksa -> hasil -> lembar warga -> cari.")
+
+    def test_hasil_tetap_terbuka_di_server_lain(self):
+        # Di Vercel tiap server punya SQLite sendiri. Tautan bertanda tangan harus tetap bisa dibuka.
+        import re, sqlite3
+        from urllib.parse import unquote
+        from db_service import SQLITE_DB_PATH
+        self.login_officer('desa')
+        loc = self._periksa().headers['Location']
+        rid = int(re.search(r'/hasil/(\d+)', loc).group(1))
+        k = unquote(re.search(r'k=([^&]+)', loc).group(1))
+        db = sqlite3.connect(SQLITE_DB_PATH)
+        db.execute('DELETE FROM verification_records WHERE id = ?', (rid,))
+        db.commit()
+        db.close()
+        warga = self.app.get(f'/hasil/{rid}/warga', query_string={'k': k})
+        self.assertEqual(warga.status_code, 200)
+        self.assertIn('Ahmad Supardi', warga.data.decode())
+        self.assertEqual(self.app.get(f'/hasil/{rid}/warga', query_string={'k': k + 'x'}).status_code, 404)
+        self.assertEqual(self.app.get(f'/hasil/{rid + 1000}/warga', query_string={'k': k}).status_code, 404)
+        pdf = self.app.post('/api/download-pdf', data={'record_id': rid, 'k': k})
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf.mimetype, 'application/pdf')
+        self.assertTrue(pdf.data.startswith(b'%PDF'))
+        print(" [PASS] Signed result link works without the local database row, PDF downloads.")
 
     def test_hasil_pns_and_perlu_verifikasi(self):
         self.login_officer('desa')

@@ -48,7 +48,7 @@
             </section>
 
             <div class="no-print flex flex-col gap-2 sm:flex-row lg:hidden">
-                <a class="btn btn-primary" href="{{ url_for('hasil_warga', record_id=rec.id) }}">{{ icon('printer') }}Jelaskan ke warga</a>
+                <a class="btn btn-primary" href="{{ url_for('hasil_warga', record_id=rec.id, k=k or None) }}">{{ icon('printer') }}Jelaskan ke warga</a>
                 <a class="btn btn-secondary" href="#tindakan">{{ icon('download') }}Tindakan lain</a>
             </div>
 
@@ -227,11 +227,10 @@
             <div class="space-y-4 lg:sticky lg:top-24">
                 <div class="panel panel-pad space-y-3">
                     <p class="font-semibold">Tindakan</p>
-                    <a class="btn btn-primary w-full" href="{{ url_for('hasil_warga', record_id=rec.id) }}">{{ icon('printer') }}Jelaskan ke warga</a>
+                    <a class="btn btn-primary w-full" href="{{ url_for('hasil_warga', record_id=rec.id, k=k or None) }}">{{ icon('printer') }}Jelaskan ke warga</a>
                     <form action="{{ url_for('api_download_pdf') }}" method="POST">
-                        {% for k, v in {'nik': rec.nik, 'nama': rec.nama, 'pekerjaan': inp.pekerjaan, 'pendapatan': inp.pendapatan|int, 'tanggungan': inp.tanggungan, 'rumah': inp.rumah, 'listrik': inp.listrik, 'hasil': 'LAYAK (Disetujui)' if result.status == 'LAYAK' else 'TIDAK LAYAK (Ditolak)', 'sanggahan': rec.catatan_sanggahan or '', 'catatan_petugas': rec.catatan_petugas or '', 'desil_dtsen': inp.desil_dtsen, 'jalur_sanggahan': inp.jalur_sanggahan}.items() %}
-                        <input type="hidden" name="{{ k }}" value="{{ v }}">
-                        {% endfor %}
+                        <input type="hidden" name="record_id" value="{{ rec.id }}">
+                        <input type="hidden" name="k" value="{{ k }}">
                         <button type="submit" class="btn btn-secondary w-full">{{ icon('download') }}Unduh PDF lengkap</button>
                     </form>
                     <button type="button" class="btn btn-secondary w-full" data-copy-link>{{ icon('link') }}<span>Salin tautan</span></button>

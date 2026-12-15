@@ -58,7 +58,7 @@
                         <td>{{ nik(r.nik) }}</td>
                         <td data-sort="{{ r.status_kelayakan }}">{{ status_from_db(r.status_kelayakan) }}</td>
                         <td class="hidden md:table-cell">{{ r.operator_name }}</td>
-                        <td class="r"><a class="btn btn-text btn-sm whitespace-nowrap" href="{{ url_for('hasil', record_id=r.id) }}">Lihat alasan<span class="sr-only"> untuk {{ r.nama }}</span>{{ icon('chevron-right', 'ikon-sm') }}</a></td>
+                        <td class="r"><a class="btn btn-text btn-sm whitespace-nowrap" href="{{ url_for('hasil', record_id=r.id, k=token_hasil(r)) }}">Lihat alasan<span class="sr-only"> untuk {{ r.nama }}</span>{{ icon('chevron-right', 'ikon-sm') }}</a></td>
                     </tr>
                     {% endfor %}
                 </tbody>
