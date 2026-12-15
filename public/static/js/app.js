@@ -96,7 +96,7 @@
           const pk = pend / tang;
           const batas = 742500;
           perKapita.hidden = false;
-          perKapita.innerHTML = `${icon('wallet')} Penghasilan per orang: <strong>${rupiah(pk)}</strong> per bulan. Batas rujukan ${rupiah(batas)}, ${pk <= batas ? 'masih di bawah batas' : 'di atas batas'}.`;
+          perKapita.innerHTML = `${icon('wallet', 'ikon-sm mt-0.5')}<span>Penghasilan per orang: <strong>${rupiah(pk)}</strong> per bulan. Batas rujukan ${rupiah(batas)}, ${pk <= batas ? 'masih di bawah batas' : 'di atas batas'}.`;
         } else {
           perKapita.hidden = true;
         }
@@ -186,8 +186,14 @@
       $('#bAnomali').textContent = angka(s.anomaly_dtsen_count || 0);
       const tbody = $('#batchTableBody');
       tbody.innerHTML = (rows || []).map((r, i) => {
-        const audit = tanpaEmoji(r.Status_Audit_DTSEN || 'Normal');
-        const auditCek = /Anomali|Sanggahan/.test(audit);
+        const asli = tanpaEmoji(r.Status_Audit_DTSEN || 'Normal');
+        const auditCek = /Anomali|Sanggahan/.test(asli);
+        const audit = /Anomali/.test(asli) ? 'Selisih DTSEN: tercatat mampu, kondisi miskin'
+          : /Sanggahan/.test(asli) ? 'Sanggahan terbukti di lapangan'
+          : /Diskualifikasi/.test(asli) ? 'Dikecualikan: PNS/TNI/POLRI'
+          : /Terkonfirmasi Mampu/.test(asli) ? 'Sesuai DTSEN (mampu)'
+          : /Terverifikasi Layak/.test(asli) ? 'Sesuai DTSEN'
+          : 'Tidak ada catatan';
         return `<tr>
           <td class="r num" data-sort="${i + 1}">${i + 1}</td>
           <td class="font-mono">${esc(r.NIK_Keluarga)}</td>
@@ -209,7 +215,7 @@
         const v = filter.value;
         $$('#batchTableBody tr').forEach((tr) => {
           const st = tr.cells[5].dataset.sort;
-          const cek = /Anomali|Sanggahan/.test(tr.cells[7].textContent);
+          const cek = /Selisih|Sanggahan/.test(tr.cells[7].textContent);
           tr.hidden = !(v === '' || (v === 'cek' ? cek : st === v));
         });
       });

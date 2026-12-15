@@ -94,7 +94,7 @@
                     <input class="input num max-w-[10rem]" type="number" min="1" max="15" id="f-tanggungan" name="tanggungan" value="{{ form.get('tanggungan', '') }}" inputmode="numeric" required
                         aria-describedby="tanggungan-hint{% if errors.get('tanggungan') %} tanggungan-error{% endif %}" {% if errors.get('tanggungan') %}aria-invalid="true"{% endif %}>
                 </div>
-                <p class="unverified num" data-perkapita hidden aria-live="polite"></p>
+                <p class="unverified num flex items-start gap-2" data-perkapita hidden aria-live="polite"></p>
             </fieldset>
 
             <fieldset class="group space-y-4">
