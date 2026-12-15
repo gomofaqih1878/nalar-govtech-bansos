@@ -25,38 +25,91 @@ class FlaskAppTestCase(unittest.TestCase):
         res_pdf = self.app.post('/api/download-pdf', data=payload)
         self.assertEqual(res_pdf.status_code, 302)
 
-        # 3. Homepage shows locked gate when unauthenticated
+        # 3. Halaman kerja petugas tertutup bagi publik
         res_home = self.app.get('/')
-        self.assertIn(b'Khusus Aparatur', res_home.data)
-        self.assertIn(b'Pemeriksaan Kelayakan Hanya Dapat Dilaksanakan oleh Perangkat Desa atau Petugas Dinas Sosial', res_home.data)
-        self.assertNotIn(b'id="formVerifikasi"', res_home.data)
+        self.assertIn('Informasi status bantuan sosial'.encode(), res_home.data)
+        self.assertNotIn(b'id="formPeriksa"', res_home.data)
+        self.assertEqual(self.app.get('/periksa').status_code, 302)
+        self.assertEqual(self.app.get('/cari').status_code, 302)
 
-        # 4. Once logged in as officer, form is fully unlocked
+        # 4. Setelah masuk sebagai petugas, formulir terbuka
         self.login_officer('verifikator')
-        res_home_auth = self.app.get('/')
-        self.assertIn(b'Mode Petugas Dinas Sosial Aktif', res_home_auth.data)
-        self.assertIn(b'id="formVerifikasi"', res_home_auth.data)
+        self.assertEqual(self.app.get('/').status_code, 302)  # beranda petugas = cari warga
+        res_form = self.app.get('/periksa')
+        self.assertIn(b'id="formPeriksa"', res_form.data)
 
-        # 5. Also verify Perangkat Desa quick login unlocks the portal
+        # 5. Perangkat Desa juga bisa membuka formulir
         self.login_officer('desa')
-        res_desa = self.app.get('/')
+        res_desa = self.app.get('/periksa')
         self.assertIn(b'Perangkat Desa', res_desa.data)
-        self.assertIn(b'id="formVerifikasi"', res_desa.data)
+        self.assertIn(b'id="formPeriksa"', res_desa.data)
         print(" [PASS] Strict RBAC: Unauthenticated public self-service check is completely blocked.")
 
     def test_homepage(self):
         response = self.app.get('/')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'Keadilan', response.data)
-        self.assertIn(b'Cek Kelayakan', response.data)
+        self.assertIn(b'Masuk petugas', response.data)
+        self.assertIn(b'021-171', response.data)
         self.assertIn(b'NALAR', response.data)
-        print(" [PASS] Homepage rendered with reference design typography.")
+        self.assertIn('Purwarupa penelitian'.encode(), response.data)
+        print(" [PASS] Homepage rendered as public service page.")
 
     def test_verifikasi_page(self):
         response = self.app.get('/verifikasi')
-        self.assertEqual(response.status_code, 200)
-        self.assertIn(b'Verifikasi Kelayakan Individu', response.data)
-        print(" [PASS] Verifikasi page loaded.")
+        self.assertEqual(response.status_code, 301)
+        self.assertTrue(response.headers['Location'].endswith('/periksa'))
+        print(" [PASS] /verifikasi redirects to /periksa.")
+
+    def _periksa(self, **override):
+        data = dict(nik='3673892100450012', nama='Ahmad Supardi', pekerjaan='Buruh Harian', pendapatan='1200000',
+                    tanggungan='4', rumah='Tidak Permanen', listrik='450', desil_dtsen='Desil 2 (Fakir Miskin)',
+                    jalur_sanggahan='Pemeriksaan Reguler', sanggahan='', catatan_petugas='Sudah dikunjungi')
+        data.update(override)
+        return self.app.post('/periksa', data=data)
+
+    def test_periksa_to_hasil_flow(self):
+        self.login_officer('desa')
+        res = self._periksa()
+        self.assertEqual(res.status_code, 302)
+        loc = res.headers['Location']
+        self.assertIn('/hasil/', loc)
+        page = self.app.get(loc).data.decode()
+        for text in ('Layak menerima bantuan', 'Faktor yang paling menentukan', 'Rincian kriteria',
+                     'Apa yang bisa dilakukan', 'Jejak keputusan', 'Data belum terverifikasi', 'Rp742.500'):
+            self.assertIn(text, page)
+        self.assertNotIn('Pekerjaan &lt;= 0.00', page.split('Rincian teknis')[0])
+        warga = self.app.get(loc + '/warga').data.decode()
+        self.assertIn('Kenapa?', warga)
+        self.assertIn('Apa yang bisa Bapak/Ibu lakukan?', warga)
+        # Hasil bisa ditemukan lewat pencarian
+        cari = self.app.get('/cari?q=3673892100450012').data.decode()
+        self.assertIn(loc, cari)
+        print(" [PASS] Periksa -> hasil -> lembar warga -> cari.")
+
+    def test_hasil_pns_and_perlu_verifikasi(self):
+        self.login_officer('desa')
+        pns = self.app.get(self._periksa(pekerjaan='PNS/TNI/POLRI', pendapatan='7500000', tanggungan='2',
+                                         rumah='Permanen Mewah', listrik='2200').headers['Location']).data.decode()
+        self.assertIn('Belum memenuhi syarat karena kepala keluarga bekerja sebagai PNS/TNI/POLRI', pns)
+        cek = self.app.get(self._periksa(nama='Siti Rohayah', pendapatan='900000', tanggungan='5',
+                                         desil_dtsen='Desil 10 (Sangat Mampu / 10% Teratas)',
+                                         jalur_sanggahan='Sanggahan / Koreksi Exclusion Error DTSEN').headers['Location']).data.decode()
+        self.assertIn('Perlu verifikasi petugas', cek)
+        print(" [PASS] PNS exclusion and Perlu verifikasi states rendered.")
+
+    def test_periksa_validation(self):
+        self.login_officer('desa')
+        res = self._periksa(nik='123', pendapatan='abc')
+        self.assertEqual(res.status_code, 422)
+        self.assertIn('NIK harus 16 angka', res.data.decode())
+        self.assertIn('ringkasan-galat', res.data.decode())
+        print(" [PASS] Form validation errors shown near fields.")
+
+    def test_hasil_requires_login_and_404(self):
+        self.assertEqual(self.app.get('/hasil/1').status_code, 302)
+        self.login_officer('desa')
+        self.assertEqual(self.app.get('/hasil/999999').status_code, 404)
+        print(" [PASS] Hasil requires login, unknown id gives 404.")
 
     def test_predict_api_layak(self):
         self.login_officer('verifikator')
@@ -232,7 +285,7 @@ class FlaskAppTestCase(unittest.TestCase):
     def test_audit_page(self):
         response = self.app.get('/audit')
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b'Uji Kejujuran', response.data)
+        self.assertIn(b'Pola alasan keputusan', response.data)
         print(" [PASS] Audit page rendered.")
 
     def test_custom_batch_to_simulasi_flow(self):
@@ -254,7 +307,7 @@ class FlaskAppTestCase(unittest.TestCase):
         # 2. Access Simulasi page - should recognize custom batch mode
         res_page = self.app.get('/simulasi')
         self.assertEqual(res_page.status_code, 200)
-        self.assertIn(b'Mode Data Wilayah Aktif', res_page.data)
+        self.assertIn('Mode data wilayah aktif'.encode(), res_page.data)
         self.assertIn(b'warga_rt05.csv', res_page.data)
 
         # 3. Call Simulasi API with quota=3
@@ -356,9 +409,13 @@ class FlaskAppTestCase(unittest.TestCase):
         print(" [PASS] Large 150-row CSV batch works seamlessly without cookie overflow.")
 
     def test_static_assets_served(self):
-        res_css = self.app.get('/static/css/custom.css')
+        res_css = self.app.get('/static/css/app.css')
         self.assertEqual(res_css.status_code, 200)
         res_css.close()
+
+        res_font = self.app.get('/static/fonts/atkinson-next-latin.woff2')
+        self.assertEqual(res_font.status_code, 200)
+        res_font.close()
 
         res_js = self.app.get('/static/js/app.js')
         self.assertEqual(res_js.status_code, 200)
