@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% from 'partials/ui.html' import icon, status_badge, tag, hasil_kriteria, nik %}
+{% block title %}Hasil pemeriksaan {{ rec.nama }}{% endblock %}
+
+{% block content %}
+{% set vk = {'layak': 'circle-check', 'tolak': 'circle-x', 'cek': 'triangle-alert'}[ex.tampil] %}
+{% set vc = {'layak': 'text-layak', 'tolak': 'text-tolak', 'cek': 'text-cek'}[ex.tampil] %}
+<div class="wrap py-6 sm:py-8">
+    <p class="no-print mb-4"><a href="{{ url_for('cari') }}" class="inline-flex min-h-tap items-center gap-1">{{ icon('arrow-left', 'ikon-sm') }}Kembali ke daftar warga</a></p>
+
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <article class="min-w-0 space-y-10">
+            {# Identitas #}
+            <header class="space-y-1">
+                <p class="eyebrow">Hasil pemeriksaan kelayakan</p>
+                <h1>{{ rec.nama }}</h1>
+                <p class="flex flex-wrap gap-x-4 gap-y-1 text-base text-ink-2">
+                    <span>NIK {{ nik(rec.nik) }}</span>
+                    <span>No. registrasi <span class="font-mono">{{ no_reg }}</span></span>
+                    <span class="num">{{ tanggal }} WIB</span>
+                </p>
+            </header>
+
+            {# 1. Status #}
+            <section id="status" aria-labelledby="judul-status" class="verdict verdict-{{ ex.tampil }} space-y-3">
+                <div class="flex items-start gap-3">
+                    <span class="{{ vc }}">{{ icon(vk, '!h-8 !w-8') }}</span>
+                    <div class="space-y-2">
+                        <h2 id="judul-status" class="{{ vc }}">{{ ex.judul_status }}</h2>
+                        <p class="text-lg text-ink">{{ ex.ringkasan }}</p>
+                    </div>
+                </div>
+                {% if ex.perlu_cek %}
+                <div class="border-t border-cek-line pt-3">
+                    <p class="font-semibold text-ink">Kenapa perlu dicek ulang:</p>
+                    <ul class="mt-1 list-disc space-y-1 pl-6 text-ink">
+                        {% for a in ex.alasan_cek %}<li>{{ a }}</li>{% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                <p class="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-base text-ink-2">
+                    {{ tag('sistem') }}
+                    <span>Model menilai <strong class="text-ink">{{ ex.status_sistem_teks }}</strong>{% if not ex.asn %} dengan keyakinan <strong class="num text-ink">{{ ex.keyakinan_pct }}%</strong>{% else %} karena aturan pengecualian pekerjaan{% endif %}.</span>
+                </p>
+                {% if status_berubah %}
+                <p class="notice notice-cek">{{ icon('triangle-alert', 'mt-0.5') }}<span>Saat diperiksa pertama kali, hasil tercatat <strong>{{ rec.status_kelayakan|lower }}</strong>. Hasil di halaman ini dihitung ulang dengan model saat ini dan berbeda. Mohon periksa kembali.</span></p>
+                {% endif %}
+            </section>
+
+            <div class="no-print flex flex-col gap-2 sm:flex-row lg:hidden">
+                <a class="btn btn-primary" href="{{ url_for('hasil_warga', record_id=rec.id) }}">{{ icon('printer') }}Jelaskan ke warga</a>
+                <a class="btn btn-secondary" href="#tindakan">{{ icon('download') }}Tindakan lain</a>
+            </div>
+
+            {# 2. Faktor penentu #}
+            <section id="faktor" aria-labelledby="judul-faktor" class="space-y-4">
+                <div class="space-y-1">
+                    <h2 id="judul-faktor" class="flex flex-wrap items-center gap-2">Faktor yang paling menentukan {{ tag('sistem') }}</h2>
+                    <p class="max-w-prose text-ink-2">
+                        {% if ex.asn %}Keputusan ini ditentukan oleh satu aturan pengecualian, bukan oleh perhitungan model.
+                        {% else %}Diurutkan dari yang paling berpengaruh pada kesimpulan sistem untuk keluarga ini. Porsi menunjukkan perbandingan antar faktor, bukan peluang.{% endif %}
+                    </p>
+                </div>
+                <ol class="divide-y divide-line rounded-md border border-line bg-surface">
+                    {% for f in ex.faktor %}
+                    <li class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-2 p-4 sm:grid-cols-[2rem_minmax(0,1fr)_12rem] sm:items-center">
+                        <span class="num text-lg font-bold text-muted">{{ loop.index }}</span>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-ink">{{ f.label }}</p>
+                            <p class="inline-flex items-center gap-1 text-sm font-semibold {{ 'text-layak' if f.arah == 'plus' else 'text-tolak' }}">
+                                {{ icon('arrow-up' if f.arah == 'plus' else 'arrow-down', 'ikon-sm') }}{{ f.arah_teks }}
+                            </p>
+                            {% if f.kalimat %}<p class="mt-1 text-ink-2">{{ f.kalimat }}</p>{% endif %}
+                        </div>
+                        <div class="col-start-2 flex items-center gap-2 sm:col-start-3">
+                            <div class="bar-track" aria-hidden="true"><div class="bar {{ 'bar-plus' if f.arah == 'plus' else 'bar-minus' }}" style="width: {{ f.porsi }}%"></div></div>
+                            <span class="num w-12 text-right text-sm font-semibold text-ink-2">{{ f.porsi }}%</span>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </section>
+
+            {# 3. Rincian kriteria #}
+            <section id="kriteria" aria-labelledby="judul-kriteria" class="space-y-4">
+                <div class="space-y-1">
+                    <h2 id="judul-kriteria">Rincian kriteria</h2>
+                    <p class="max-w-prose text-ink-2">Data keluarga dibandingkan dengan syarat rujukan. Kolom <strong>Data</strong> adalah isian, kolom <strong>Aturan</strong> adalah syaratnya, kolom <strong>Hasil</strong> adalah perbandingan keduanya.</p>
+                </div>
+
+                <div class="table-wrap hidden md:block">
+                    <table class="table">
+                        <caption class="sr-only">Perbandingan data keluarga dengan syarat</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Kriteria</th>
+                                <th scope="col"><span class="normal-case">{{ tag('data') }}</span> Data warga</th>
+                                <th scope="col"><span class="normal-case">{{ tag('aturan') }}</span> Syarat</th>
+                                <th scope="col">Hasil</th>
+                                <th scope="col">Sumber</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for k in ex.kriteria %}
+                            <tr>
+                                <th scope="row" class="min-w-[12rem] !static !border-b !border-line !bg-surface !text-base !font-semibold !normal-case !tracking-normal !text-ink">
+                                    <span class="flex items-start gap-2">{{ icon(k.ikon, 'mt-0.5 text-muted') }}<span>{{ k.nama }}<span class="block text-sm font-normal text-muted">{{ k.jenis }}</span></span></span>
+                                </th>
+                                <td class="!text-base !text-ink"><span class="num">{{ k.nilai }}</span>{% if k.nilai_detail %}<span class="block text-sm text-muted">{{ k.nilai_detail }}</span>{% endif %}</td>
+                                <td>{{ k.syarat }}{% if k.syarat_detail %}<span class="block text-sm text-muted">{{ k.syarat_detail }}</span>{% endif %}</td>
+                                <td class="whitespace-nowrap">{{ hasil_kriteria(k.hasil, k.hasil_teks) }}</td>
+                                <td class="text-sm"><span class="inline-flex items-start gap-1">{{ icon('circle-dashed', 'ikon-sm mt-0.5 text-muted') }}{{ k.sumber }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <ul class="space-y-3 md:hidden">
+                    {% for k in ex.kriteria %}
+                    <li class="panel p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <p class="flex items-start gap-2 font-semibold">{{ icon(k.ikon, 'mt-0.5 text-muted') }}<span>{{ k.nama }}<span class="block text-sm font-normal text-muted">{{ k.jenis }}</span></span></p>
+                            {{ hasil_kriteria(k.hasil, k.hasil_teks) }}
+                        </div>
+                        <dl class="mt-3 space-y-2">
+                            <div><dt class="mb-0.5">{{ tag('data') }}</dt><dd class="num text-ink">{{ k.nilai }}{% if k.nilai_detail %}<span class="block text-sm text-muted">{{ k.nilai_detail }}</span>{% endif %}</dd></div>
+                            <div><dt class="mb-0.5">{{ tag('aturan') }}</dt><dd class="text-ink-2">{{ k.syarat }}{% if k.syarat_detail %}<span class="block text-sm text-muted">{{ k.syarat_detail }}</span>{% endif %}</dd></div>
+                            <div><dt class="sr-only">Sumber</dt><dd class="flex items-start gap-1 text-sm text-muted">{{ icon('circle-dashed', 'ikon-sm mt-0.5') }}{{ k.sumber }}</dd></div>
+                        </dl>
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <div class="unverified flex items-start gap-2">
+                    {{ icon('circle-dashed', 'mt-0.5 text-muted') }}
+                    <p><strong>Data belum terverifikasi.</strong> Semua nilai di atas diisi petugas saat pemeriksaan dan belum dicocokkan otomatis dengan DTSEN atau data kependudukan. Aset keluarga (kendaraan, tanah, tabungan) tidak dinilai oleh sistem ini.</p>
+                </div>
+
+                {% if not ex.asn %}
+                <p class="flex flex-wrap items-center gap-2 text-ink-2">
+                    {{ tag('aturan') }}
+                    {% if ex.aturan_layak %}Semua syarat wajib terpenuhi.{% else %}Ada syarat wajib yang tidak terpenuhi.{% endif %}
+                    Kesimpulan sistem: <strong class="text-ink">{{ ex.status_sistem_teks }}</strong>.
+                    {% if ex.aturan_layak == (ex.status_sistem == 'LAYAK') %}Keduanya searah.{% else %}Keduanya berbeda arah, karena itu ditandai perlu verifikasi.{% endif %}
+                </p>
+                {% endif %}
+
+                {% if result.complex_xai.is_dtsen_anomaly %}
+                <div class="notice notice-cek">
+                    {{ icon('database', 'mt-0.5') }}
+                    <div><p class="font-semibold">Selisih data pusat dan kondisi lapangan</p><p class="whitespace-pre-line text-ink-2">{{ ex.dtsen_narasi }}</p></div>
+                </div>
+                {% endif %}
+            </section>
+
+            {# 4. Apa yang bisa dilakukan #}
+            <section id="langkah" aria-labelledby="judul-langkah" class="space-y-4">
+                <h2 id="judul-langkah">Apa yang bisa dilakukan</h2>
+                <div class="grid gap-6 md:grid-cols-2">
+                    <div class="space-y-2">
+                        <h3 class="text-lg">Langkah</h3>
+                        <ol class="list-decimal space-y-2 pl-6 text-ink">
+                            {% for l in ex.langkah %}<li>{{ l }}</li>{% endfor %}
+                        </ol>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="space-y-2">
+                            <h3 class="text-lg">Dokumen yang dibawa</h3>
+                            <ul class="space-y-1">
+                                {% for d in ex.dokumen %}<li class="flex items-start gap-2">{{ icon('check', 'mt-0.5 text-muted') }}{{ d }}</li>{% endfor %}
+                            </ul>
+                        </div>
+                        <div class="space-y-2">
+                            <h3 class="text-lg">Ke mana</h3>
+                            <ul class="space-y-1">
+                                <li class="flex items-start gap-2">{{ icon('map-pin', 'mt-0.5 text-muted') }}Kantor desa/kelurahan setempat, atau pendamping sosial (PKH/TKSK)</li>
+                                <li class="flex items-start gap-2">{{ icon('phone', 'mt-0.5 text-muted') }}Command Center Kemensos <a class="whitespace-nowrap" href="tel:021171">021-171</a> (24 jam) atau aplikasi Cek Bansos</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {# 5. Jejak keputusan #}
+            <section id="jejak" aria-labelledby="judul-jejak" class="space-y-4">
+                <h2 id="judul-jejak">Jejak keputusan</h2>
+                <dl class="dl panel panel-pad">
+                    <dt>Tanggal pemeriksaan</dt><dd class="num">{{ tanggal }} WIB</dd>
+                    <dt>Nomor registrasi</dt><dd class="font-mono">{{ no_reg }}</dd>
+                    <dt>Diperiksa oleh</dt><dd>{{ rec.operator_name }}{% if rec.operator_nip and rec.operator_nip != 'N/A' %} <span class="text-muted">· NIP <span class="num">{{ rec.operator_nip }}</span></span>{% endif %}</dd>
+                    <dt>Jalur pemeriksaan</dt><dd>{{ inp.jalur_sanggahan }}</dd>
+                    <dt>Versi aturan</dt><dd>{{ ex.versi_aturan }}</dd>
+                    <dt>Model penilai</dt><dd>{{ ex.versi_model }}</dd>
+                    <dt>Metode penjelasan</dt><dd>{{ ex.metode_penjelasan }}</dd>
+                    <dt>Rujukan aturan</dt><dd>{{ ex.rujukan_hukum }}</dd>
+                    <dt>Catatan petugas</dt><dd>{{ rec.catatan_petugas or 'Tidak ada' }}</dd>
+                    <dt>Keterangan warga</dt><dd>{{ rec.catatan_sanggahan or 'Tidak ada' }}</dd>
+                </dl>
+
+                <details class="panel no-print">
+                    <summary class="flex min-h-tap cursor-pointer items-center gap-2 px-4 font-semibold">{{ icon('cpu', 'text-muted') }}Rincian teknis untuk auditor</summary>
+                    <div class="space-y-4 border-t border-line p-4">
+                        <dl class="dl">
+                            <dt>Peluang layak (model)</dt><dd class="num">{{ '%.1f'|format(result.prob_layak * 100) }}%</dd>
+                            <dt>Peluang tidak layak</dt><dd class="num">{{ '%.1f'|format(result.prob_tidak_layak * 100) }}%</dd>
+                            <dt>Kategori keluhan warga</dt><dd>{{ result.sentiment.label }}</dd>
+                        </dl>
+                        <div class="table-wrap">
+                            <table class="table">
+                                <caption class="sr-only">Keluaran LIME mentah</caption>
+                                <thead><tr><th scope="col">Aturan LIME (mentah)</th><th scope="col" class="r">Bobot</th></tr></thead>
+                                <tbody>
+                                    {% for e in result.explanation %}<tr><td class="font-mono">{{ e.feature }}</td><td class="r num">{{ '%+.4f'|format(e.weight) }}</td></tr>{% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="text-sm text-muted">Angka pada Pekerjaan dan Kondisi Rumah di tabel mentah adalah kode kategori internal model, bukan data warga.</p>
+                        <pre class="whitespace-pre-wrap rounded bg-surface-2 p-3 font-mono text-sm text-ink-2">{{ ex.berita_acara }}</pre>
+                    </div>
+                </details>
+            </section>
+        </article>
+
+        {# Tindakan dan navigasi halaman #}
+        <aside id="tindakan" class="no-print" aria-label="Tindakan">
+            <div class="space-y-4 lg:sticky lg:top-24">
+                <div class="panel panel-pad space-y-3">
+                    <p class="font-semibold">Tindakan</p>
+                    <a class="btn btn-primary w-full" href="{{ url_for('hasil_warga', record_id=rec.id) }}">{{ icon('printer') }}Jelaskan ke warga</a>
+                    <form action="{{ url_for('api_download_pdf') }}" method="POST">
+                        {% for k, v in {'nik': rec.nik, 'nama': rec.nama, 'pekerjaan': inp.pekerjaan, 'pendapatan': inp.pendapatan|int, 'tanggungan': inp.tanggungan, 'rumah': inp.rumah, 'listrik': inp.listrik, 'hasil': 'LAYAK (Disetujui)' if result.status == 'LAYAK' else 'TIDAK LAYAK (Ditolak)', 'sanggahan': rec.catatan_sanggahan or '', 'catatan_petugas': rec.catatan_petugas or '', 'desil_dtsen': inp.desil_dtsen, 'jalur_sanggahan': inp.jalur_sanggahan}.items() %}
+                        <input type="hidden" name="{{ k }}" value="{{ v }}">
+                        {% endfor %}
+                        <button type="submit" class="btn btn-secondary w-full">{{ icon('download') }}Unduh PDF lengkap</button>
+                    </form>
+                    <button type="button" class="btn btn-secondary w-full" data-copy-link>{{ icon('link') }}<span>Salin tautan</span></button>
+                    <p class="text-sm text-muted" data-copy-status role="status"></p>
+                </div>
+                <nav class="panel panel-pad hidden lg:block" aria-label="Isi halaman">
+                    <p class="mb-2 font-semibold">Isi halaman</p>
+                    <ul class="space-y-1 text-base">
+                        <li><a href="#status">Status</a></li>
+                        <li><a href="#faktor">Faktor penentu</a></li>
+                        <li><a href="#kriteria">Rincian kriteria</a></li>
+                        <li><a href="#langkah">Apa yang bisa dilakukan</a></li>
+                        <li><a href="#jejak">Jejak keputusan</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}
