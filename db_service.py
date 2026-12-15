@@ -179,6 +179,12 @@ class DatabaseService:
                 )
             ''')
 
+            # Migrasi ringan: kolom tambahan agar penjelasan bisa dibuka ulang (redesign 2026-12)
+            existing_cols = {row[1] for row in cursor.execute("PRAGMA table_info(verification_records)").fetchall()}
+            for col_name, col_type in (('desil_dtsen', 'TEXT'), ('catatan_petugas', 'TEXT')):
+                if col_name not in existing_cols:
+                    cursor.execute(f"ALTER TABLE verification_records ADD COLUMN {col_name} {col_type}")
+
             # Seed official users if not present
             for u in OFFICIAL_USERS_SEED:
                 cursor.execute('''
@@ -349,8 +355,9 @@ class DatabaseService:
             cursor.execute('''
                 INSERT INTO verification_records (created_at, nik, nama, pekerjaan, pendapatan, tanggungan,
                                                    kondisi_rumah, daya_listrik, status_kelayakan, skor_kemiskinan,
-                                                   jalur_verifikasi, catatan_sanggahan, operator_nip, operator_name)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                   jalur_verifikasi, catatan_sanggahan, operator_nip, operator_name,
+                                                   desil_dtsen, catatan_petugas)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 now_iso,
                 record_data.get('nik', '3673000000000000'),
@@ -365,14 +372,50 @@ class DatabaseService:
                 record_data.get('jalur_verifikasi', 'Normal'),
                 record_data.get('catatan_sanggahan', ''),
                 record_data.get('operator_nip', ''),
-                record_data.get('operator_name', '')
+                record_data.get('operator_name', ''),
+                record_data.get('desil_dtsen', ''),
+                record_data.get('catatan_petugas', '')
             ))
+            new_id = cursor.lastrowid
             conn.commit()
             conn.close()
-            return True
+            return new_id
         except Exception as e:
             print(f"[DatabaseService] SQLite save verification error: {e}")
-            return False
+            return None
+
+    def get_verification_record(self, record_id: int) -> Optional[Dict[str, Any]]:
+        """Ambil satu hasil pemeriksaan (dari SQLite lokal) untuk halaman hasil."""
+        try:
+            conn = self._get_sqlite_conn()
+            row = conn.execute("SELECT * FROM verification_records WHERE id = ?", (int(record_id),)).fetchone()
+            conn.close()
+            return dict(row) if row else None
+        except Exception as e:
+            print(f"[DatabaseService] get verification record error: {e}")
+            return None
+
+    def search_verification_records(self, query: str = '', status: str = '', limit: int = 100) -> List[Dict[str, Any]]:
+        """Cari hasil pemeriksaan berdasarkan NIK atau nama, terbaru di atas."""
+        try:
+            conn = self._get_sqlite_conn()
+            sql = "SELECT * FROM verification_records WHERE 1=1"
+            params: List[Any] = []
+            q = (query or '').strip()
+            if q:
+                sql += " AND (nik LIKE ? OR LOWER(nama) LIKE ?)"
+                params += [f"%{q}%", f"%{q.lower()}%"]
+            if status in ('LAYAK', 'TIDAK LAYAK'):
+                sql += " AND status_kelayakan = ?"
+                params.append(status)
+            sql += " ORDER BY id DESC LIMIT ?"
+            params.append(int(limit))
+            rows = conn.execute(sql, params).fetchall()
+            conn.close()
+            return [dict(r) for r in rows]
+        except Exception as e:
+            print(f"[DatabaseService] search verification records error: {e}")
+            return []
 
 # Singleton instance
 db_engine = DatabaseService()
