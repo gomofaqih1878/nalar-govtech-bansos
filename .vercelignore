@@ -6,3 +6,4 @@ __pycache__/
 test_app.py
 dashboard_xai_bansos_final.py
 *.log
+.claude/
