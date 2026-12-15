@@ -202,7 +202,7 @@
           <td class="r num" data-sort="${Number(r.Jml_Tanggungan)}">${esc(r.Jml_Tanggungan)}</td>
           <td data-sort="${esc(r.Status_Rekomendasi)}">${r.Status_Rekomendasi === 'LAYAK' ? badge('layak', 'Layak') : badge('tolak', 'Tidak layak')}</td>
           <td class="r num" data-sort="${Number(r.Skor_Kemiskinan)}">${Number(r.Skor_Kemiskinan).toLocaleString('id-ID', { minimumFractionDigits: 3 })}</td>
-          <td>${auditCek ? badge('cek', audit) : esc(audit)}</td>
+          <td class="min-w-[14rem]">${auditCek ? `<span class="inline-flex items-start gap-1.5 font-semibold text-cek">${icon('triangle-alert', 'ikon-sm mt-0.5 shrink-0')}<span>${esc(audit)}</span></span>` : esc(audit)}</td>
         </tr>`;
       }).join('');
       $('#bShown').textContent = angka((rows || []).length);
